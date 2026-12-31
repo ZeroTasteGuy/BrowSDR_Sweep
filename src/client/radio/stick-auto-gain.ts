@@ -16,8 +16,9 @@ const FILTER_WITHOUT_EFFECT = 6;
 const RAISE_ROOM_DB = 10;
 /** A level this far over the target steps down. */
 const LOWER_OVER_DB = 3;
-/** With this share of samples clipped the signal is far too strong: go down two steps at once. */
-const HEAVY_CLIPPING = 0.01;
+/** At full scale the signal is far too strong: go down two steps at once. The stick stops just short of the highest
+ * sample value, so the count of clipped samples stays 0 even then. */
+const FULL_SCALE_DBFS = -0.5;
 
 /** Roughly in dB, for comparing settings. */
 export function stickGainTotal(gains: StickGains): number {
@@ -65,7 +66,7 @@ export class StickAutoGain {
 			change = -1;
 			// Gain set by hand in the later stages goes first.
 			const rested = { LNA: gains.LNA, Filter: Math.min(gains.Filter, FILTER_AT_REST), Digital: 0 };
-			const heavy = overloaded && share(latest, (reading) => reading.clippedFraction > HEAVY_CLIPPING) >= OVERLOAD_SHARE;
+			const heavy = overloaded && share(latest, (reading) => reading.peakDbfs >= FULL_SCALE_DBFS) >= OVERLOAD_SHARE;
 			next = stickGainTotal(rested) < stickGainTotal(gains) ? rested : { ...gains, LNA: Math.max(0, gains.LNA - (heavy ? 2 : 1)) };
 		} else if (covered(windowMs.raise) && this.readings.every((reading) => room(reading) > RAISE_ROOM_DB)) {
 			// Even the strongest packet of the whole time leaves room.

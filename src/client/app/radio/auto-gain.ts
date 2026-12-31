@@ -81,7 +81,7 @@ export const autoGainMethods = {
 		// The stick's readings are already weighed over seconds. It needs more time to apply a change.
 		const governor = createGainGovernor(stick ? 1 : undefined);
 		const settleMs = stick ? 400 : 150;
-		const begun = Date.now();
+		let heardAt = Date.now();
 		/** The last gains that held steady, the first fallback on overload. */
 		const memory: { locked: Record<string, number> | null } = { locked: null };
 		const forget = () => {
@@ -114,7 +114,8 @@ export const autoGainMethods = {
 				}
 				const level = await this.backend.getRxLevel();
 				if (!wanted()) break;
-				if (!level && stick) reportSilentBridge(this, begun);
+				if (level) heardAt = Date.now();
+				else if (stick) reportSilentBridge(this, heardAt);
 				if (!isFresh(level, after)) continue;
 				this.autoGain.level = level;
 				const proposal = plan(level, isHackrf);
@@ -272,7 +273,7 @@ function isFresh(level: RxLevel | null, after: number): level is RxLevel {
 
 /** Bridges from before auto gain never report a level. */
 function reportSilentBridge(app: AppInstance, since: number) {
-	if (Date.now() - since > 3000) app.autoGain.status = 'No level from the BirriaSDR bridge; it may be too old for auto gain';
+	if (Date.now() - since > 8000) app.autoGain.status = 'No level from the BirriaSDR bridge; it may be too old for auto gain';
 }
 
 function gainNames(app: AppInstance) {

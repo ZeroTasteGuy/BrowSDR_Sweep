@@ -47,8 +47,8 @@ describe.each(['run1', 'run2'])('auto levels on the recorded VTX, %s', (name) =>
 		run(state, () => ({ trace: line(vtx) }), 100);
 		for (const change of [0, -10, -25, 10, 0]) {
 			const result = run(state, () => ({ trace: line(vtx, change) }), 18_000);
-			// Of about 1,100 frames: the top gets there within half a second.
-			expect(result.cut).toBeLessThan(30);
+			// Of about 1,100 frames: the top gets there in about half a second.
+			expect(result.cut).toBeLessThan(35);
 			expect(result.moved).toBeLessThan(4);
 			if (change > -20) expect(result.peak).toBeGreaterThan(0.86);
 			expect(result.floor).toBeGreaterThan(0.02);
@@ -118,6 +118,23 @@ it('stays put while Wi-Fi and ExpressLRS packets jump by 40 dB', () => {
 		expect(Math.abs(state.shown.minDB - before.minDB)).toBeLessThan(2);
 	}
 	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+});
+
+it('comes down within seconds after a strong signal leaves, although stray strong packets go on', () => {
+	const state = start();
+	const frame = (signal) => () => {
+		const trace = Float32Array.from({ length: 2048 }, () => -112 + 3 * random());
+		trace.fill(signal, 1200, 1300);
+		// As seen on the real stick: every second or so a frame with a packet as strong as the transmitter was.
+		if (random() < 0.015) trace.fill(-52, 0, 400);
+		return { trace };
+	};
+	run(state, frame(-52), 10_000);
+	const before = state.shown.maxDB;
+	const { moved } = run(state, frame(-77), 11_000);
+	expect(before - state.shown.maxDB).toBeGreaterThan(20);
+	expect(moved).toBeLessThan(1);
+	expect(state.shown.maxDB).toBeGreaterThan(-77);
 });
 
 it('goes by the quietest lines when the signal fills the view in bursts', () => {

@@ -56,6 +56,11 @@ describe('auto gain on the Wi-Fi stick', () => {
 		expect(nextStickGain(gains(0, 4), level(-1), 0.2).done).toBe(true);
 	});
 
+	it('takes two steps at full scale, although the stick never reports a clipped sample', () => {
+		expect(nextStickGain(gains(3, 4), level(0, -8, 0), 0.2).gains).toEqual(gains(1, 4));
+		expect(nextStickGain(gains(3, 4), level(-2, -10, 0), 0.2).gains).toEqual(gains(2, 4));
+	});
+
 	// Measured: 6, 6 and 8 dB at 2.4 GHz, about 7, 5 and 2 dB at 5.5 GHz.
 	it.each([
 		['2.4 GHz', [0, 6, 12, 20]],

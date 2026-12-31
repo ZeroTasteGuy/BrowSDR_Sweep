@@ -6,16 +6,19 @@ const PEAK_AT = 0.95;
 /** Without a signal the picture still spans this much, so bare noise stays near the bottom. */
 const MIN_SPAN_DB = 30;
 /**
- * The top goes by the strongest signal of the last one to two such periods. Wi-Fi and ExpressLRS packets differ by
- * tens of dB from one moment to the next; over seconds their strongest hardly changes. It comes down at this rate.
+ * The top goes by the level that this share of the frames of the last seconds reach. Wi-Fi and ExpressLRS packets
+ * differ by tens of dB from one moment to the next, but over seconds this hardly changes. A few stray frames don't
+ * count: on the real stick, going by them held the top up long after a transmitter had moved away.
  */
-const PEAK_HOLD_MS = 5000;
-const PEAK_FALL_DB_PER_S = 4;
-/** Only a level reached in this many frames of that time counts as a signal; a lone spike doesn't move the picture. */
+const PEAK_WINDOW_MS = 5000;
+const SIGNAL_SHARE = 0.025;
 const SIGNAL_FRAMES = 3;
-/** The picture glides to new levels, faster when the strongest signal would be cut off. */
+/** It comes down quickly while far too high and slowly near the end, so small ups and downs even out. */
+const PEAK_FALL_MS = 2500;
+/** The picture glides to new levels, faster when a signal that stays on air would be cut off. */
 const GLIDE_MS = 600;
-const RISE_MS = 200;
+const RISE_MS = 150;
+const STAYS_MS = 250;
 const FLOOR_MS = 800;
 /** How far the levels must move before the picture does. Room above the signal is less urgent than none. */
 const DEADBAND_DB = 1.5;
@@ -70,9 +73,8 @@ export function levelRange(floor: number, peak: number): ContrastRange {
 export class AutoLevels {
 	private floor: number | undefined;
 	private peak = -Infinity;
-	/** The strongest few frames of this period and of the one before, strongest first. */
-	private recent: [number[], number[]] = [[], []];
-	private periodAt = 0;
+	/** The strongest level of each frame in the window, oldest first. */
+	private recent: Array<{ at: number; peak: number }> = [];
 	private at = 0;
 	private fastUntil = 0;
 	private gliding = false;
@@ -100,7 +102,9 @@ export class AutoLevels {
 		if (above > DEADBAND_DB || above < -TOO_HIGH_DB || below > DEADBAND_DB) this.gliding = true;
 		else if (Math.max(Math.abs(above), below) < 0.1) this.gliding = false;
 		if (!this.gliding) return null;
-		const cutOff = this.peak > shown.maxDB;
+		// Packets raise the picture gently, a transmitter that stays on air quickly.
+		const latest = this.recent.filter((frame) => now - frame.at <= STAYS_MS);
+		const cutOff = latest.filter((frame) => frame.peak > shown.maxDB).length * 2 > latest.length;
 		const part = 1 - Math.exp(-elapsed / (cutOff || fast ? RISE_MS : GLIDE_MS));
 		return { minDB: shown.minDB + (target.minDB - shown.minDB) * part, maxDB: shown.maxDB + above * part };
 	}
@@ -114,14 +118,12 @@ export class AutoLevels {
 		if (!floors.length || !(peak > EMPTY_DB)) return false;
 		const floor = Math.min(...floors);
 		this.floor = this.floor === undefined || fast ? floor : this.floor + (floor - this.floor) * (1 - Math.exp(-elapsed / FLOOR_MS));
-		if (now - this.periodAt > PEAK_HOLD_MS) {
-			this.recent = [[], this.recent[0]];
-			this.periodAt = now;
-		}
-		const strongestFirst = (a: number, b: number) => b - a;
-		this.recent[0] = [...this.recent[0], peak].sort(strongestFirst).slice(0, SIGNAL_FRAMES);
-		const held = this.recent.flat().sort(strongestFirst).slice(0, SIGNAL_FRAMES).at(-1) ?? peak;
-		this.peak = Math.max(held, this.peak - (PEAK_FALL_DB_PER_S * elapsed) / 1000);
+		this.recent.push({ at: now, peak });
+		while (now - this.recent[0].at > PEAK_WINDOW_MS) this.recent.shift();
+		const sorted = this.recent.map((frame) => frame.peak).sort((a, b) => b - a);
+		const enough = Math.max(SIGNAL_FRAMES, Math.ceil(sorted.length * SIGNAL_SHARE));
+		const held = sorted[Math.min(enough, sorted.length) - 1];
+		this.peak = held > this.peak ? held : this.peak + (held - this.peak) * (1 - Math.exp(-elapsed / PEAK_FALL_MS));
 		return true;
 	}
 }
