@@ -145,7 +145,7 @@ function createSweepState() {
 		/** FPV band whose channel centres are drawn; '' for none. */
 		channelBand: 'IMD6C',
 		/** 'every': one waterfall line per sweep. 'slow': 20 lines a second, each the peak of its sweeps. */
-		/** The channel normal mode shows on its own, in MHz; 0 for the whole live range. */
+		/** The channel picked for normal mode, in MHz; 0 for a free centre. */
 		liveChannelMHz: 0,
 		waterfallSpeed: 'every' as 'every' | 'slow',
 		rate: 0,

@@ -343,7 +343,7 @@ function watchSweepSettings(this: AppInstance) {
 		() => this.sweep.channelBand,
 		() => {
 			const channel = this.sweep.liveChannelMHz;
-			if (channel && !this.channelSet()?.channels.includes(channel)) this.applyLiveChannel('').catch(console.error);
+			if (channel && !this.channelSet()?.channels.includes(channel)) this.applyLiveChannel('');
 		},
 	);
 	this.$watch(

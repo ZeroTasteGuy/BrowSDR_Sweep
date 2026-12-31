@@ -46,10 +46,10 @@ export function channelLabel(band: FpvBand, index: number): string {
 }
 
 /**
- * How much of the band one channel's own view shows. One HackRF step; on the Wi-Fi stick it fits in a single tuning
- * beside the blind spot at the centre, so no packet is missed or cut.
+ * How much of the band one channel's own view shows: a whole digital video signal (HDZero measures 24 MHz) with noise
+ * floor on both sides, but no Raceband neighbour, 37 MHz away. Two HackRF steps, or a single tuning of the Wi-Fi stick.
  */
-export const CHANNEL_SPAN_MHZ = 20;
+export const CHANNEL_SPAN_MHZ = 40;
 
 /** A preset for each channel of a set, lowest frequency first. */
 export function channelPresets(band: FpvBand): SweepPreset[] {

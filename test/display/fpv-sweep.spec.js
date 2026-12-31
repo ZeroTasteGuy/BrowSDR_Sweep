@@ -116,11 +116,11 @@ describe('sweep panel helpers', () => {
 		expect(sweepMethods.sweepPresetId.call(receiver)).toBe('');
 	});
 
-	it('offers each channel of the selected set as a preset, 20 MHz wide', () => {
+	it('offers each channel of the selected set as a preset, 40 MHz wide', () => {
 		const receiver = app();
 		expect(receiver.channelPresets().map((preset) => preset.label)[4]).toBe('R5 (5806)');
 		receiver.applySweepPreset('channel-5806');
-		expect(receiver.sweep).toMatchObject({ startMHz: 5796, stopMHz: 5816 });
+		expect(receiver.sweep).toMatchObject({ startMHz: 5786, stopMHz: 5826 });
 		expect(receiver.sweepPresetId()).toBe('channel-5806');
 		receiver.sweep.enabled = true;
 		expect([receiver.presetMenuId(), receiver.channelId()]).toEqual(['channel', 'channel-5806']);

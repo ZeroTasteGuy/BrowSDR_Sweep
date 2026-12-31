@@ -16,12 +16,12 @@ export function birriaCanTune(startMHz: number, stopMHz = startMHz): boolean {
 /** The span of live receive. The bridge covers it with a single tuning, so it repeats without gaps. */
 const BIRRIA_LIVE_SPAN_MHZ = 40;
 
-/** The range live receive shows around a centre frequency, 40 MHz unless told otherwise, moved inward at the edges of what the stick receives. */
-export function birriaLiveRange(centerMHz: number, spanMHz = BIRRIA_LIVE_SPAN_MHZ): { startMHz: number; stopMHz: number } {
+/** The range live receive shows around a centre frequency, moved inward at the edges of what the stick receives. */
+export function birriaLiveRange(centerMHz: number): { startMHz: number; stopMHz: number } {
 	const band = BIRRIA_RANGES_MHZ.find(([low, high]) => centerMHz >= low && centerMHz <= high);
-	let startMHz = Math.round(centerMHz) - spanMHz / 2;
-	if (band) startMHz = Math.max(band[0], Math.min(Math.min(band[1], SWEEP_MAX_MHZ) - spanMHz, startMHz));
-	return { startMHz, stopMHz: startMHz + spanMHz };
+	let startMHz = Math.round(centerMHz) - BIRRIA_LIVE_SPAN_MHZ / 2;
+	if (band) startMHz = Math.max(band[0], Math.min(Math.min(band[1], SWEEP_MAX_MHZ) - BIRRIA_LIVE_SPAN_MHZ, startMHz));
+	return { startMHz, stopMHz: startMHz + BIRRIA_LIVE_SPAN_MHZ };
 }
 
 /** Where reception was checked with real signals. The stick tunes further, but nobody has tested what it hears there. */

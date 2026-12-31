@@ -113,7 +113,7 @@
 								<option value="" disabled>Custom range</option>
 								<option v-for="preset in sweepPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
 							</template>
-							<option v-else value="" :disabled="!fastLiveView()">{{ fastLiveView() ? '40 MHz around the centre' : 'Custom centre' }}</option>
+							<option v-else value="" :disabled="!fastLiveView()">{{ fastLiveView() ? 'Free centre' : 'Custom centre' }}</option>
 							<option value="channel" :disabled="!channelSet()">{{ channelSet() ? 'Single channel' : 'Single channel (pick a channel set first)' }}</option>
 						</UiSelect>
 					</UiFormRow>
