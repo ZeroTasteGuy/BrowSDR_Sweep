@@ -24,6 +24,16 @@ export function birriaLiveRange(centerMHz: number, spanMHz = BIRRIA_LIVE_SPAN_MH
 	return { startMHz, stopMHz: startMHz + spanMHz };
 }
 
+/** Where reception was checked with real signals. The stick tunes further, but nobody has tested what it hears there. */
+const BIRRIA_TESTED_5GHZ = [5080, 6185];
+
+/** A warning for a 5 GHz range that goes past what was tested, or an empty string. */
+export function birriaRangeNote(startMHz: number, stopMHz: number): string {
+	const [low, high] = BIRRIA_TESTED_5GHZ;
+	if (startMHz < BIRRIA_RANGES_MHZ[1][0] || (startMHz >= low && stopMHz <= high)) return '';
+	return `Untested below ${low} and above ${high} MHz: weak or missing signals there may be the stick, not the air.`;
+}
+
 /** What a range is rounded to on this device. Unknown devices get the finer step, so a saved range survives a reload. */
 export function sweepStepHz(deviceType: string | undefined): number {
 	return deviceType === 'hackrf' ? SWEEP_TUNE_STEP_HZ : BIRRIA_SWEEP_STEP_HZ;

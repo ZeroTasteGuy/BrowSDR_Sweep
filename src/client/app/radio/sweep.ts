@@ -1,7 +1,7 @@
 import * as Comlink from 'comlink';
 import type { AppInstance } from '@/app/core/receiver.types';
 import { SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
-import { birriaCanTune, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
+import { birriaCanTune, birriaLiveRange, birriaRangeNote, planDeviceSweep } from '@/devices/birria/sweep';
 import { errorMessage } from '@/platform/errors';
 import type { SweepPreset } from '@/display/types';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
@@ -119,6 +119,11 @@ export const sweepMethods = {
 		} catch (error) {
 			return errorMessage(error);
 		}
+	},
+	/** What to know about the range on show, or an empty string. */
+	sweepRangeNote(this: AppInstance) {
+		const { plan } = this.sweep;
+		return plan && this.deviceCapabilities?.deviceType === 'birria' ? birriaRangeNote(plan.startMHz, plan.stopMHz) : '';
 	},
 	/** Sweep runs the HackRF's own firmware sweep, or the BirriaSDR bridge's emulation of it. */
 	sweepAvailable(this: AppInstance) {

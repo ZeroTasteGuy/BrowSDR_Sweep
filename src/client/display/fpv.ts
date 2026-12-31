@@ -10,8 +10,11 @@ export const SWEEP_PRESETS: SweepPreset[] = [
 	{ id: 'sub-ghz', label: '868 / 915 MHz control (860–940)', startMHz: 860, stopMHz: 940 },
 ];
 
-/** Only for the Wi-Fi stick: not whole HackRF steps. */
-export const STICK_PRESETS: SweepPreset[] = [{ id: 'stick-full', label: '5 GHz full (5080–6185)', startMHz: 5080, stopMHz: 6185 }];
+/** Only for the Wi-Fi stick: all it receives in each band. 1440 MHz is the most its own fast sweep takes, 32 steps of 45 MHz. */
+export const STICK_PRESETS: SweepPreset[] = [
+	{ id: 'stick-full', label: 'Full 5 GHz (5000–6440)', startMHz: 5000, stopMHz: 6440 },
+	{ id: 'stick-full-2g4', label: 'Full 2.4 GHz (2360–2540)', startMHz: 2360, stopMHz: 2540 },
+];
 
 /** Peak hold fade speeds in dB per second; 0 holds peaks until cleared. */
 export const PEAK_FADE_OPTIONS = [

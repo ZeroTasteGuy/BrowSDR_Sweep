@@ -156,6 +156,7 @@ export interface ReceiverMethods {
 	restartReception(): Promise<void>;
 	sweepBinWidthOptions(): Array<{ value: number; label: string }>;
 	sweepError(): string;
+	sweepRangeNote(): string;
 	peakFadeOptions(): Array<{ value: number; label: string }>;
 	sweepPresets(): SweepPreset[];
 	fpvBands(): FpvBand[];

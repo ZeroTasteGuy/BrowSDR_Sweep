@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BirriaBridgeDevice } from '@/devices/birria/device';
-import { BirriaSweepAssembler, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
+import { BirriaSweepAssembler, birriaLiveRange, birriaRangeNote, planDeviceSweep } from '@/devices/birria/sweep';
+import { STICK_PRESETS } from '@/display/fpv';
 import { normalizedSweepRange, sweepMethods } from '@/app/radio/sweep';
 
 const request = (startMHz, stopMHz) => ({ startMHz, stopMHz, binWidthHz: 78_125 });
@@ -35,9 +36,16 @@ describe('Wi-Fi stick sweep planning', () => {
 		expect(normalizedSweepRange({ startMHz: 5080, stopMHz: 6185, binWidthKHz: 78.125 }, undefined).stopMHz).toBe(6185);
 	});
 
+	it('sweeps its full-range presets exactly and marks what is untested', () => {
+		for (const { startMHz, stopMHz } of STICK_PRESETS)
+			expect(planDeviceSweep('birria', request(startMHz, stopMHz))).toMatchObject({ startMHz, stopMHz });
+		expect(birriaRangeNote(5000, 6440)).toMatch(/Untested/);
+		expect([birriaRangeNote(5080, 6185), birriaRangeNote(2360, 2540)]).toEqual(['', '']);
+	});
+
 	it('offers presets the connected device can sweep', () => {
 		const ids = (deviceType) => sweepMethods.sweepPresets.call({ deviceCapabilities: { deviceType } }).map((preset) => preset.id);
-		expect(ids('birria')).toEqual(['stick-full', 'fpv-5g8', 'wide-5g8', '2g4']);
+		expect(ids('birria')).toEqual(['stick-full', 'stick-full-2g4', 'fpv-5g8', 'wide-5g8', '2g4']);
 		expect(ids('hackrf')).toEqual(['fpv-5g8', 'wide-5g8', '2g4', 'sub-ghz']);
 	});
 });

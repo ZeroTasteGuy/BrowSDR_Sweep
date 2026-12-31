@@ -159,6 +159,7 @@
 						</ol>
 						<p v-if="sweep.enabled && sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}</p>
 						<p v-if="sweep.plan" class="sweep-note" role="status">{{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }} MHz &middot; {{ (sweep.plan.binWidthHz / 1000).toFixed(2) }} kHz bins<template v-if="running"> &middot; {{ sweep.rate.toFixed(1) }} sweeps/s</template></p>
+						<p v-if="sweepRangeNote()" class="sweep-note" role="status">{{ sweepRangeNote() }}</p>
 						<p class="sweep-note">Drag across the spectrum to zoom in on that part. The sweep range stays the same.</p>
 						<p class="sweep-note">Gain uses the {{ deviceCapabilities?.deviceType === 'birria' ? 'LNA, Filter and Digital' : 'LNA, VGA and Amp' }} controls below. Levels are relative, not calibrated.</p>
 					</template>
