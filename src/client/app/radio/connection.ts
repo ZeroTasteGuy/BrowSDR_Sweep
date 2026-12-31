@@ -296,8 +296,7 @@ export const connectionMethods = {
 	},
 	async startStream(this: AppInstance, _isRestart = false) {
 		if (this.running) return;
-		this.sweep.active = false;
-		clearDecoderSources(this);
+		prepareLiveView(this);
 		const usbOnly = isUsbOnlyDiagnostic(this);
 		this._initAudioCtx();
 		this._resetAudioPlayback(true);
@@ -495,4 +494,10 @@ function clearDecoderSources(receiver: AppInstance): void {
 	receiver.ble.status = [];
 	receiver.acars.status = [];
 	receiver.acars.sources = [];
+}
+
+/** Leave the sweep picture, also when reception didn't stop normally, and start decoders afresh. */
+function prepareLiveView(app: AppInstance) {
+	app.sweep.active = false;
+	clearDecoderSources(app);
 }
