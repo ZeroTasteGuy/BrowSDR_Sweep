@@ -5,7 +5,7 @@ import { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
-import { updateContrast } from './contrast';
+import { applyAutoLevels, updateContrast } from './contrast';
 import { submitDiscovery, drawDiscovery } from '@/app/discovery/bridge';
 import { drawSweepOverlays, trackSweepFrame } from './sweep-overlay';
 import { createSweepSelection } from './sweep-selection';
@@ -39,6 +39,7 @@ export const canvasMethods = {
 		this._waterfallEngine.setRange(this.display.minDB, this.display.maxDB);
 		applyWaterfallSmoothing(this);
 		this._lastSpectrumData = undefined;
+		this._autoLevels = undefined;
 		this._waterfallClock = new WaterfallClock();
 		this._remoteSpectrumLimiter = new SpectrumFrameLimiter();
 
@@ -99,6 +100,7 @@ export const canvasMethods = {
 
 		// FPS calculation
 		const now = performance.now();
+		if (!this._zoomRepaint) applyAutoLevels(this, data, lines, now);
 		const range = updateContrast.call(this);
 		if (this.remoteMode === 'client' && !this._zoomRepaint && !this._remoteSpectrumLimiter.shouldDraw(now, this.display.spectrumFps))
 			return;

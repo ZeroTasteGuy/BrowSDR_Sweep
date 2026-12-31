@@ -1,16 +1,15 @@
 import { defineComponent, inject } from 'vue';
 import type { AppInstance } from '@/app/core/receiver.types';
-import { autoContrastRange } from '@/display/contrast';
 import { DEFAULT_SPECTRUM_RANGE } from '@/display/spectrum-range';
-import { UiFormRow, UiSlider, UiButton } from '@/ui';
+import { UiCheckbox, UiFormRow, UiSlider, UiButton } from '@/ui';
 
 export default defineComponent({
 	name: 'ContrastControls',
-	components: { UiFormRow, UiSlider, UiButton },
+	components: { UiCheckbox, UiFormRow, UiSlider, UiButton },
 	template: `<div class="contrast-controls">
 		<UiFormRow class="contrast-buttons">
-			<UiButton variant="secondary" @click="setAutoContrast" :disabled="!receiver.running"
-				title="Set Top and Floor from the current spectrum once, then hold them. Does not change reception gains.">Auto levels</UiButton>
+			<UiCheckbox v-model="receiver.display.autoLevels" label="Auto levels"
+				title="Keep the strongest signal just below the top and the noise floor just above the bottom. Moving Top or Floor by hand switches this off. Does not change reception gains." />
 			<UiButton variant="secondary" @click="resetContrast"
 				title="Restore the original Top and Floor levels. Does not change reception gains.">Reset levels</UiButton>
 		</UiFormRow>
@@ -32,18 +31,17 @@ export default defineComponent({
 		return {
 			receiver,
 			resetContrast() {
-				Object.assign(receiver.display, DEFAULT_SPECTRUM_RANGE);
-			},
-			setAutoContrast() {
-				if (!receiver.running || !receiver._lastSpectrumData) return;
-				const range = autoContrastRange(receiver._lastSpectrumData);
-				if (range) Object.assign(receiver.display, range);
+				Object.assign(receiver.display, DEFAULT_SPECTRUM_RANGE, { autoLevels: false });
 			},
 			setMinimum(value: number) {
-				if (Number.isFinite(value)) receiver.display.minDB = Math.max(-200, Math.min(value, receiver.display.maxDB - 1));
+				if (!Number.isFinite(value)) return;
+				receiver.display.autoLevels = false;
+				receiver.display.minDB = Math.max(-200, Math.min(value, receiver.display.maxDB - 1));
 			},
 			setMaximum(value: number) {
-				if (Number.isFinite(value)) receiver.display.maxDB = Math.min(0, Math.max(value, receiver.display.minDB + 1));
+				if (!Number.isFinite(value)) return;
+				receiver.display.autoLevels = false;
+				receiver.display.maxDB = Math.min(0, Math.max(value, receiver.display.minDB + 1));
 			},
 		};
 	},

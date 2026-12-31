@@ -20,7 +20,7 @@ const CEILING_MARGIN_DB = 2;
 /** Between overload steps, let the last change show up in the readings. */
 const OVERLOAD_COOLDOWN_MS = 1_000;
 
-export function createGainGovernor() {
+export function createGainGovernor(raiseReadings = RAISE_READINGS) {
 	let raise = 0;
 	let lower = 0;
 	let ceiling = Infinity;
@@ -45,7 +45,7 @@ export function createGainGovernor() {
 			if (proposed > current) {
 				lower = 0;
 				if (proposed > ceiling) return { act: false, held: 'Holding below the last overload' };
-				if (++raise < RAISE_READINGS) return { act: false, held: 'Checking before raising gain' };
+				if (++raise < raiseReadings) return { act: false, held: 'Checking before raising gain' };
 				raise = 0;
 				return { act: true };
 			}

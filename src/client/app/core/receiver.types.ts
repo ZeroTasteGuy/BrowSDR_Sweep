@@ -13,6 +13,7 @@ import type { WatchOptions, WatchStopHandle } from 'vue';
 import type { Remote } from 'comlink';
 import type { Backend } from '@/worker/runtime/backend';
 import type { createAppData } from './state';
+import type { AutoLevels } from '@/display/auto-levels';
 import type { Waterfall, WaterfallGL } from '@/display/utils';
 import type { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import type { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
@@ -54,6 +55,7 @@ export interface ReceiverInternals {
 	_fftCtx: CanvasRenderingContext2D;
 	_waterfallEngine: (Waterfall | WaterfallGL | HighResolutionWaterfall) & { destroy?: () => void };
 	_waterfallClock: WaterfallClock;
+	_autoLevels?: AutoLevels;
 	_remoteSpectrumLimiter: SpectrumFrameLimiter;
 	_lastSpectrumData?: Float32Array;
 	_sweepPeak?: Float32Array;

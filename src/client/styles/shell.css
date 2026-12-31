@@ -337,7 +337,8 @@ input[type='range'] {
 	gap: 8px;
 }
 
-.view-sliders .smooth-axes {
+.view-sliders .smooth-axes,
+.view-sliders .auto-levels {
 	margin: 4px 6px 0;
 	padding: 2px 0;
 	font-size: 10px;
@@ -348,6 +349,11 @@ input[type='range'] {
 	border-radius: 5px;
 	cursor: pointer;
 }
-.view-sliders .smooth-axes:hover {
+.view-sliders .auto-levels.active {
+	color: #cfe6ff;
+	border-color: var(--accent);
+}
+.view-sliders .smooth-axes:hover,
+.view-sliders .auto-levels:hover {
 	border-color: var(--accent);
 }

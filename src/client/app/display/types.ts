@@ -13,6 +13,8 @@ export interface DisplayState {
 	spectrumSplit: number;
 	minDB: number;
 	maxDB: number;
+	/** Set minDB and maxDB from the signal all the time. */
+	autoLevels: boolean;
 }
 
 /** Drag-to-select in sweep mode; each handler returns true when it consumed the event. */

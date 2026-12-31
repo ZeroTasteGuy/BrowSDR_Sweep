@@ -116,6 +116,9 @@ export type HackRFGains = { LNA: number; VGA: number; 'Amp (14dB)'?: number };
 
 export type LimeGains = { LNA: number; TIA: number; PGA: number };
 
+/** Codes of the Wi-Fi stick, not dB. */
+export type StickGains = { LNA: number; Filter: number; Digital: number };
+
 export type AutoGainMode = 'balanced' | 'sensitivity' | 'strong';
 /** A named mode, or a slider position from 0 (weak signals) to 1 (strong signals). */
 export type AutoGainPreference = AutoGainMode | number;

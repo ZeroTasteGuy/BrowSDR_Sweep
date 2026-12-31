@@ -1,5 +1,6 @@
 import { servedLocally } from '@/platform/service-worker';
-import type { SdrDevice, SdrDeviceInfo, GainControl } from '@/radio/types';
+import type { SdrDevice, SdrDeviceInfo, GainControl, RxLevel } from '@/radio/types';
+import type { BridgeMessage } from './types';
 
 /** Where the BirriaSDR bridge listens by default. */
 export const BIRRIA_BRIDGE_URL = 'ws://127.0.0.1:8075';
@@ -13,6 +14,11 @@ export function birriaBridgeUrl(): string {
 	if (param) return param;
 	if (servedLocally()) return `ws://${location.host}`;
 	return BIRRIA_BRIDGE_URL;
+}
+
+function receiverLevel(msg: BridgeMessage, now: number): RxLevel {
+	const { peakDbfs = NaN, rmsDbfs = NaN, clippedFraction = NaN, samples = 0, ms = 0 } = msg;
+	return { timestamp: now, started: now - ms, samples, rmsDbfs, peakDbfs, clippedFraction };
 }
 
 /**
@@ -35,6 +41,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	onNotice: ((message: string, lost: boolean) => void) | null = null;
 
 	private ws: WebSocket | null = null;
+	private level: RxLevel | null = null;
 	private gains = { lna: 1, lpf: 4, digital: 0 };
 	private onData: ((data: ArrayBufferView) => void) | null = null;
 
@@ -48,8 +55,9 @@ export class BirriaBridgeDevice implements SdrDevice {
 		});
 		ws.onmessage = (event) => {
 			if (typeof event.data === 'string') {
-				const msg = JSON.parse(event.data) as { type?: string; message?: string; sweepsPerSecond?: number };
+				const msg = JSON.parse(event.data) as BridgeMessage;
 				if (msg.type === 'error') this.onNotice?.(`Wi-Fi stick: ${msg.message ?? 'unknown error'}`, false);
+				else if (msg.type === 'level') this.level = receiverLevel(msg, Date.now());
 				else if (msg.type === 'rate' && Number.isFinite(msg.sweepsPerSecond)) this.onSweepRate?.(Number(msg.sweepsPerSecond));
 			} else this.onData?.(new Int8Array(event.data));
 		};
@@ -63,6 +71,11 @@ export class BirriaBridgeDevice implements SdrDevice {
 			);
 		};
 		this.ws = ws;
+	}
+
+	/** How far the raw samples fill the stick's range. Older bridges don't report it. */
+	getRxLevel(): RxLevel | null {
+		return this.level;
 	}
 
 	private send(msg: Record<string, unknown>): Promise<void> {
@@ -92,10 +105,13 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	setGain(name: string, value: number): Promise<void> {
-		if (name === 'LNA') this.gains.lna = value;
-		else if (name === 'Filter') this.gains.lpf = value;
-		else if (name === 'Digital') this.gains.digital = value;
-		else return Promise.resolve();
+		return this.setGains({ [name]: value });
+	}
+
+	/** One command for all codes: the sweep pauses for each. */
+	setGains(gains: Record<string, number>): Promise<void> {
+		const { LNA = this.gains.lna, Filter = this.gains.lpf, Digital = this.gains.digital } = gains;
+		this.gains = { lna: LNA, lpf: Filter, digital: Digital };
 		return this.send({ cmd: 'gain', ...this.gains });
 	}
 
@@ -130,6 +146,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	stopRx(): Promise<void> {
+		this.level = null;
 		this.onData = null;
 		this.onSweepRate = null;
 		return this.ws ? this.send({ cmd: 'stop' }) : Promise.resolve();
