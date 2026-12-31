@@ -39,14 +39,22 @@ describe('sweep rows for the page', () => {
 		expect(batches.length).toBeLessThanOrEqual(61);
 	});
 
-	it('keeps a burst in the newest row when a stalled page fills the buffer', async () => {
+	it('shares rows evenly when a stalled page fills the buffer, and never drops a burst', async () => {
 		const { batcher, batches, draw } = setup(1);
 		batcher.push(new Float32Array([-90]), 0);
-		for (let i = 1; i <= 200; i++) batcher.push(new Float32Array([i === 150 ? -20 : -90]), i * 20);
+		// Every line is a little stronger than the last, so each row shows the newest sweep it holds.
+		for (let i = 1; i <= 600; i++) batcher.push(new Float32Array([i === 150 ? 900 : i]), i);
 		await draw();
-		batcher.push(new Float32Array([-90]), 5000);
-		expect(batches[1].count).toBe(64);
-		expect(batches[1].rows.at(-1)).toBe(-20);
+		batcher.push(new Float32Array([601]), 5000);
+		const { rows, count } = batches[1];
+		expect(count).toBe(151);
+		expect(rows[37]).toBe(900);
+		expect(rows.filter((_, i) => i !== 37)).toEqual(
+			Array.from({ length: 151 }, (_, i) => Math.min(601, (i + 1) * 4)).filter((_, i) => i !== 37),
+		);
+		await draw();
+		batcher.push(new Float32Array([1]), 6000);
+		expect(batches[2].count).toBe(1);
 	});
 });
 
