@@ -125,6 +125,9 @@ function drawPeakMarkers(app: AppInstance, ctx: CanvasRenderingContext2D, x: (fr
 /** Max-hold that first lowers the held trace by `fadeDb`, so a fading hold drops back to the live level. */
 export function maxHold(peak: Float32Array | undefined, data: Float32Array, fadeDb = 0): Float32Array {
 	if (!peak || peak.length !== data.length) return data.slice();
-	for (let i = 0; i < data.length; i++) peak[i] = Math.max(peak[i] - fadeDb, data[i]);
+	for (let i = 0; i < data.length; i++) {
+		const held = peak[i] - fadeDb;
+		peak[i] = held > data[i] ? held : data[i];
+	}
 	return peak;
 }

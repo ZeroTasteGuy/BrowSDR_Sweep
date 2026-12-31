@@ -95,6 +95,8 @@ export const connectionMethods = {
 					const saved = !this.gainDeviceType || this.gainDeviceType === caps.deviceType ? this.gains : {};
 					this.gains = restoreDeviceGains(caps, saved);
 					this.gainDeviceType = caps.deviceType;
+					// Let the gain watcher see this before reception starts, or it takes it for a manual change and turns auto gain off.
+					await this.$nextTick();
 
 					// If current sample rate isn't in the device's supported list, pick the closest
 					if (!caps.sampleRates.includes(this.radio.sampleRate)) {
@@ -146,6 +148,8 @@ export const connectionMethods = {
 					const saved = this.gainDeviceType === caps.deviceType ? this.gains : {};
 					this.gains = restoreDeviceGains(caps, saved);
 					this.gainDeviceType = caps.deviceType;
+					// Let the gain watcher see this before reception starts, or it takes it for a manual change and turns auto gain off.
+					await this.$nextTick();
 				}
 				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 

@@ -162,7 +162,7 @@ export interface ReceiverMethods {
 	initCanvas(): void;
 	resizeFftCanvas(): void;
 	drawSpectrum(data: Float32Array, lines?: Float32Array[]): void;
-	drawSweepRows(rows: Float32Array, count: number, plan: SweepPlan | null): Promise<void>;
+	drawSweepRows(trace: Float32Array, rows: Float32Array, count: number, plan: SweepPlan | null): Promise<void>;
 	onDeviceNotice(message: string, lost: boolean): void;
 	playAudio(samples: Float32Array | Record<number, number>, channels?: 1 | 2): void;
 	_scheduleAudioChunk(floats: Float32Array, channels?: 1 | 2): void;

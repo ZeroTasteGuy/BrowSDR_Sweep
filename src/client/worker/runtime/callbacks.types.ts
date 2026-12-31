@@ -8,8 +8,8 @@ import type { Rtl433Message, POCSAGMessage, POCSAGStatus, RDSMessage } from '@/w
 import type { PerfReport } from './types';
 
 export type SamplesCallback = (samples: Float32Array) => void;
-/** `count` sweep lines back to back; resolves once they are drawn. */
-export type SweepRowsCallback = (rows: Float32Array, count: number) => Promise<void> | void;
+/** The peak trace of a batch and its `count` waterfall rows back to back; resolves once they are drawn. */
+export type SweepRowsCallback = (trace: Float32Array, rows: Float32Array, count: number) => Promise<void> | void;
 export type AudioCallback = (samples: Float32Array, channels?: 1 | 2) => void;
 export type WhisperCallback = (index: number, freq: number, samples: Float32Array) => void;
 export type DecoderCallback<T> = (index: number, freq: number, message: T) => void;

@@ -3,7 +3,7 @@ import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
-import { keepPeaks } from '@/display/sweep-rows';
+import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
 import { updateContrast } from './contrast';
 import { submitDiscovery, drawDiscovery } from '@/app/discovery/bridge';
@@ -14,7 +14,10 @@ import type { SweepSelection } from './types';
 
 export const canvasMethods = {
 	initCanvas(this: AppInstance) {
-		const fftSize = this.sweep.active && this.sweep.plan ? sweepRenderSize(this.sweep.plan.binCount) : this.radio.fftSize;
+		const fftSize =
+			this.sweep.active && this.sweep.plan
+				? Math.ceil(this.sweep.plan.binCount / sweepRowFactor(this.sweep.plan.binCount))
+				: this.radio.fftSize;
 		const { waterfall } = this.$refs;
 
 		this._waterfallEngine?.destroy?.();
@@ -67,22 +70,25 @@ export const canvasMethods = {
 			this._zoomRepaint = false;
 		}
 	},
-	/** Draw a batch of sweep lines on the next frame. Resolves once drawn, which is what lets the next batch through. `plan` drops rows left over from an earlier range. */
-	drawSweepRows(this: AppInstance, rows: Float32Array, count: number, plan: SweepPlan | null) {
+	/**
+	 * Draw a batch of sweeps on the next frame: `trace` is their peak, `rows` the waterfall rows. Resolves once drawn,
+	 * which is what lets the next batch through. `plan` drops batches left over from an earlier range.
+	 */
+	drawSweepRows(this: AppInstance, trace: Float32Array, rows: Float32Array, count: number, plan: SweepPlan | null) {
 		return new Promise<void>((resolve) => {
 			requestAnimationFrame(() => {
 				try {
 					const bins = rows.length / count;
 					if (!this.running || !this.sweep.active || plan !== this.sweep.plan) return;
 					const lines = Array.from({ length: count }, (_, row) => rows.subarray(row * bins, (row + 1) * bins));
-					this.drawSpectrum(count > 1 ? lines.reduce(keepPeaks, new Float32Array(bins).fill(-Infinity)) : lines[0], lines);
+					this.drawSpectrum(trace, lines);
 				} finally {
 					resolve();
 				}
 			});
 		});
 	},
-	/** `lines` are the sweeps behind this frame, oldest first, when the waterfall should show them one by one. */
+	/** `lines` are the waterfall rows of the sweeps behind this frame, oldest first, when the waterfall should show them one by one. */
 	drawSpectrum(this: AppInstance, data: Float32Array, lines?: Float32Array[]) {
 		if (!this._fftCtx) return;
 		if (!this.running && !this._zoomRepaint) return;
@@ -267,11 +273,6 @@ function drawVfoHighlights(this: AppInstance, w: number, ctx: CanvasRenderingCon
 	}
 }
 
-/** Waterfall bins for a sweep: its own bins, or whole groups of them when there are more than a texture row should hold. */
-export function sweepRenderSize(bins: number) {
-	return Math.ceil(bins / Math.ceil(bins / 65536));
-}
-
 /** Fit a line to exactly renderSize bins: max-hold when it is larger, linear interpolation when smaller. */
 function resampleRow(app: AppInstance, data: Float32Array<ArrayBufferLike>) {
 	const size = app.renderSize;
@@ -326,9 +327,9 @@ function renderWaterfallFrame(this: AppInstance, data: Float32Array<ArrayBufferL
 	let row = data;
 	if (lines) {
 		// Several sweeps share a row: keep their peaks until the row is complete.
-		this._sweepHeld = this._sweepHeld?.length === data.length ? keepPeaks(this._sweepHeld, data) : data.slice();
-		row = this._sweepHeld;
-		if (step.rows > 0) this._sweepHeld = undefined;
+		const held = lines.reduce(keepPeaks, this._sweepHeld ?? new Float32Array(lines[0].length).fill(-Infinity));
+		this._sweepHeld = step.rows > 0 ? undefined : held;
+		row = held;
 	}
 	engine.renderLine(prepare(row), step.rows, step.fraction);
 }

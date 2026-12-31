@@ -19,7 +19,8 @@ export class HighResolutionWaterfall {
 	private readonly columnProgram: WaterfallProgram;
 	private readonly program: WaterfallProgram;
 	private readonly vertices: WebGLBuffer;
-	private readonly values: Float32Array;
+	private readonly texels: Uint16Array;
+	/** The same memory as the GPU takes it: low byte, then high byte. */
 	private readonly bytes: Uint8Array;
 	private current = 0;
 	private fraction = 0;
@@ -48,8 +49,8 @@ export class HighResolutionWaterfall {
 		}
 		this.layout = createWaterfallLayout(bandSize, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)), historySize);
 		this.historySize = this.layout.history;
-		this.values = new Float32Array(this.layout.width * this.layout.tiles);
-		this.bytes = new Uint8Array(this.values.length * 2);
+		this.texels = new Uint16Array(this.layout.width * this.layout.tiles);
+		this.bytes = new Uint8Array(this.texels.buffer);
 		this.columnProgram = createProgram(gl, waterfallColumnShader);
 		this.program = createProgram(gl, waterfallFragmentShader);
 		this.history = createTexture(gl, gl.TEXTURE0);
@@ -185,7 +186,7 @@ export class HighResolutionWaterfall {
 	}
 
 	renderLine(input: Float32Array | number[], rows = 1, fraction = 0) {
-		encodeWaterfallLine(input, this.layout.levels, this.values, this.bytes);
+		encodeWaterfallLine(input, this.layout.levels, this.texels);
 		const commits = Math.min(rows, this.historySize);
 		for (let row = 0; row <= commits; row++) {
 			this.upload();
@@ -197,7 +198,7 @@ export class HighResolutionWaterfall {
 
 	/** Add one row without drawing; call render() after the last one. */
 	appendLine(input: Float32Array | number[]) {
-		encodeWaterfallLine(input, this.layout.levels, this.values, this.bytes);
+		encodeWaterfallLine(input, this.layout.levels, this.texels);
 		this.upload();
 		this.advance();
 		this.fraction = 0;

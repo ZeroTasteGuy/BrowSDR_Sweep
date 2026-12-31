@@ -26,7 +26,7 @@ float powerAt(float index, float slot) {
     float location = levelOffset + clamp(index, 0.0, levelBins - 1.0);
     vec2 uv = vec2(mod(location, textureSize.x) + 0.5, slot * tiles + floor(location / textureSize.x) + 0.5) / textureSize;
     vec4 encodedPower = texture2D(history, uv);
-    return encodedPower.r * 65280.0 + encodedPower.a * 255.0;
+    return encodedPower.a * 65280.0 + encodedPower.r * 255.0;
 }
 
 float peakAt(float slot, float dx) {

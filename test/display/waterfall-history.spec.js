@@ -4,11 +4,10 @@ import { createWaterfallLayout, encodeWaterfallLine, WATERFALL_DB_MIN, WATERFALL
 
 function encodedLine(input) {
 	const layout = createWaterfallLayout(input.length, 4096, 512);
-	const values = new Float32Array(layout.width * layout.tiles);
-	const bytes = new Uint8Array(values.length * 2);
-	encodeWaterfallLine(input, layout.levels, values, bytes);
-	const read = (index) => WATERFALL_DB_MIN + (((bytes[index * 2] << 8) | bytes[index * 2 + 1]) / 65535) * WATERFALL_DB_SPAN;
-	return { layout, values, read };
+	const texels = new Uint16Array(layout.width * layout.tiles);
+	encodeWaterfallLine(input, layout.levels, texels);
+	const read = (index) => WATERFALL_DB_MIN + (texels[index] / 65535) * WATERFALL_DB_SPAN;
+	return { layout, read };
 }
 
 describe('full-resolution waterfall history', () => {
@@ -34,9 +33,10 @@ describe('full-resolution waterfall history', () => {
 	});
 
 	it('preserves narrow peaks at every overview level and handles incomplete groups', () => {
-		const { layout, values } = encodedLine([-120, -40, -100, -90, -50]);
-		expect(Array.from(values.slice(layout.levels[1].offset, layout.levels[1].offset + 2))).toEqual([-40, -50]);
-		expect(values[layout.levels[2].offset]).toBe(-40);
+		const { layout, read } = encodedLine([-120, -40, -100, -90, -50]);
+		expect(read(layout.levels[1].offset)).toBeCloseTo(-40, 2);
+		expect(read(layout.levels[1].offset + 1)).toBeCloseTo(-50, 2);
+		expect(read(layout.levels[2].offset)).toBeCloseTo(-40, 2);
 	});
 
 	it('stores dB independently of display contrast with less than 0.004 dB quantization', () => {
@@ -54,8 +54,7 @@ describe('full-resolution waterfall history', () => {
 			historySize: 3,
 			current: 3,
 			validRows: 3,
-			values: new Float32Array(layout.width * layout.tiles),
-			bytes: new Uint8Array(layout.width * layout.tiles * 2),
+			texels: new Uint16Array(layout.width * layout.tiles),
 			gl: { activeTexture: vi.fn(), bindTexture: vi.fn(), texSubImage2D: upload },
 			render: vi.fn(),
 		});

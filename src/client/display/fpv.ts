@@ -10,10 +10,11 @@ export const SWEEP_PRESETS: SweepPreset[] = [
 	{ id: 'sub-ghz', label: '868 / 915 MHz control (860–940)', startMHz: 860, stopMHz: 940 },
 ];
 
-/** Only for the Wi-Fi stick: these aren't whole HackRF steps, and the HackRF is far too slow to show packets. */
+/** Only for the Wi-Fi stick: these aren't whole HackRF steps, and the HackRF is far too slow to show packets. The packet range has to fit in one tuning
+ * beside the stick's blind spot at the centre, or the bridge sweeps it in steps and misses packets between them. */
 export const STICK_PRESETS: SweepPreset[] = [
 	{ id: 'stick-full', label: '5 GHz full (5080–6185)', startMHz: 5080, stopMHz: 6185 },
-	{ id: 'stick-packets', label: 'Packets F4 (5785–5815)', startMHz: 5785, stopMHz: 5815 },
+	{ id: 'stick-packets', label: 'Packets F4 (5790–5810)', startMHz: 5790, stopMHz: 5810 },
 ];
 
 /** Peak hold fade speeds in dB per second; 0 holds peaks until cleared. */

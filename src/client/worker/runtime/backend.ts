@@ -287,7 +287,8 @@ export class Backend {
 	}
 
 	setNoticeCallback(callback: (message: string, lost: boolean) => void): void {
-		if (this.device) this.device.onNotice = callback;
+		// Wrapped, because the build turns `onNotice?.()` into `onNotice.call()`, which a Comlink proxy would send to the page.
+		if (this.device) this.device.onNotice = (message, lost) => void callback(message, lost);
 	}
 
 	getDspStats() {

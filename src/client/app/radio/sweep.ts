@@ -103,7 +103,7 @@ export const sweepMethods = {
 		try {
 			await this.backend.startSweepStream(
 				{ ...request, gains: { ...this.gains } },
-				Comlink.proxy((rows: Float32Array, count: number) => this.drawSweepRows(rows, count, plan)),
+				Comlink.proxy((trace: Float32Array, rows: Float32Array, count: number) => this.drawSweepRows(trace, rows, count, plan)),
 				Comlink.proxy((sweepsPerSecond: number) => {
 					this.sweep.rate = sweepsPerSecond;
 				}),

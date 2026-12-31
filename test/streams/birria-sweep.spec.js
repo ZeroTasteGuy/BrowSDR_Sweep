@@ -8,7 +8,7 @@ const request = (startMHz, stopMHz) => ({ startMHz, stopMHz, binWidthHz: 78_125 
 describe('Wi-Fi stick sweep planning', () => {
 	it('sweeps the whole range and a single channel exactly as entered', () => {
 		expect(planDeviceSweep('birria', request(5080, 6185))).toMatchObject({ stopMHz: 6185, binCount: 1105 / 0.078125 });
-		expect(planDeviceSweep('birria', request(5785, 5815))).toMatchObject({ stopMHz: 5815, binCount: 384 });
+		expect(planDeviceSweep('birria', request(5790, 5810))).toMatchObject({ stopMHz: 5810, binCount: 256 });
 		expect(planDeviceSweep('hackrf', request(5080, 6185)).stopMHz).toBe(6200);
 	});
 

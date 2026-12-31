@@ -57,7 +57,10 @@ export class BirriaBridgeDevice implements SdrDevice {
 			// close() clears this.ws first, so only a bridge that went away gets here with it set.
 			if (this.ws !== ws) return;
 			this.ws = null;
-			this.onNotice?.('Lost the connection to the BirriaSDR bridge. Check that it is still running, then add the stick again.', true);
+			this.onNotice?.(
+				'Lost the connection to the BirriaSDR bridge. Check that it is still running and that no other tab has taken over the stick, then add it again.',
+				true,
+			);
 		};
 		this.ws = ws;
 	}

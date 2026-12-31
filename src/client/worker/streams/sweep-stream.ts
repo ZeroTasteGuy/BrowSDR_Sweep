@@ -42,7 +42,7 @@ export async function startSweepStream(
 	};
 	const batcher = new SweepRowBatcher(
 		plan.binCount,
-		(rows, count) => rowsCallback(Comlink.transfer(rows, [rows.buffer]), count),
+		(trace, rows, count) => rowsCallback(Comlink.transfer(trace, [trace.buffer]), Comlink.transfer(rows, [rows.buffer]), count),
 		() => backend._spectrumFps,
 	);
 	const onSweep = (line: Float32Array) => {

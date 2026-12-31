@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SweepRowBatcher } from '@/display/sweep-rows';
-import { canvasMethods, sweepRenderSize } from '@/app/display/canvas';
+import { SweepRowBatcher, sweepRowFactor } from '@/display/sweep-rows';
+import { canvasMethods } from '@/app/display/canvas';
 
 /** A batcher whose page answers only when told to. */
 function setup(bins) {
@@ -8,8 +8,8 @@ function setup(bins) {
 	let drawn;
 	const batcher = new SweepRowBatcher(
 		bins,
-		(rows, count) => {
-			batches.push({ rows: [...rows.slice(0, 256)], count });
+		(trace, rows, count) => {
+			batches.push({ trace: [...trace], rows: [...rows], count });
 			return new Promise((resolve) => (drawn = resolve));
 		},
 		() => 60,
@@ -23,10 +23,10 @@ describe('sweep rows for the page', () => {
 		batcher.push(new Float32Array([1, 2]), 0);
 		batcher.push(new Float32Array([3, 4]), 20);
 		batcher.push(new Float32Array([5, 6]), 40);
-		expect(batches).toEqual([{ rows: [1, 2], count: 1 }]);
+		expect(batches).toEqual([{ trace: [1, 2], rows: [1, 2], count: 1 }]);
 		await draw();
 		batcher.push(new Float32Array([7, 8]), 60);
-		expect(batches[1]).toEqual({ rows: [3, 4, 5, 6, 7, 8], count: 3 });
+		expect(batches[1]).toEqual({ trace: [7, 8], rows: [3, 4, 5, 6, 7, 8], count: 3 });
 	});
 
 	it('sends no more often than the display draws', async () => {
@@ -51,24 +51,30 @@ describe('sweep rows for the page', () => {
 });
 
 describe('drawing sweep rows', () => {
-	it('shows the peak of the batch as the trace and hands over each line', async () => {
+	it('draws the trace and each row, and drops a batch from an earlier range', async () => {
 		vi.stubGlobal('requestAnimationFrame', (draw) => draw());
 		const plan = { binCount: 2 };
 		const app = { running: true, sweep: { active: true, plan }, drawSpectrum: vi.fn() };
-		await canvasMethods.drawSweepRows.call(app, new Float32Array([-90, -40, -50, -90]), 2, plan);
-		const [trace, lines] = app.drawSpectrum.mock.calls[0];
-		expect([...trace]).toEqual([-50, -40]);
-		expect(lines.map((line) => [...line])).toEqual([
+		const trace = new Float32Array([-50, -40]);
+		await canvasMethods.drawSweepRows.call(app, trace, new Float32Array([-90, -40, -50, -90]), 2, plan);
+		expect(app.drawSpectrum.mock.calls[0][0]).toBe(trace);
+		expect(app.drawSpectrum.mock.calls[0][1].map((line) => [...line])).toEqual([
 			[-90, -40],
 			[-50, -90],
 		]);
-		await canvasMethods.drawSweepRows.call(app, new Float32Array(4), 2, { binCount: 2 });
+		await canvasMethods.drawSweepRows.call(app, trace, new Float32Array(4), 2, { binCount: 2 });
 		expect(app.drawSpectrum).toHaveBeenCalledTimes(1);
 		vi.unstubAllGlobals();
 	});
 
-	it('gives the waterfall whole groups of bins', () => {
-		expect(sweepRenderSize(6144)).toBe(6144);
-		expect(sweepRenderSize(226304)).toBe(56576);
+	it('reduces wide sweeps to waterfall rows but keeps every bin in the trace', () => {
+		expect(sweepRowFactor(6144)).toBe(1);
+		const { batcher, batches } = setup(226304);
+		const line = new Float32Array(226304).fill(-90);
+		line[4001] = -20;
+		batcher.push(line, 0);
+		expect(batches[0].trace).toHaveLength(226304);
+		expect(batches[0].rows).toHaveLength(56576);
+		expect(batches[0].rows[1000]).toBe(-20);
 	});
 });
