@@ -11,8 +11,8 @@
 				<div class="device-picker-meta" v-if="entry.device.serialNumber">Serial: {{ entry.device.serialNumber }}</div>
 			</div>
 			<UiButton variant="device" @click="connectBirria">
-				<span class="device-picker-name">Wi-Fi stick (BirriaSDR bridge)</span>
-				<span class="device-picker-meta">MT7921AU through the BirriaSDR bridge on this computer</span>
+				<span class="device-picker-name">Wi-Fi stick</span>
+				<span class="device-picker-meta">MT7921AU. BirriaSweep must be running on this computer.</span>
 			</UiButton>
 			<UiButton v-if="isDevelopment" variant="device" @click="connectMock">
 				<span class="device-picker-name">Mock SDR</span>
@@ -21,7 +21,7 @@
 		</div>
 
 		<template #footer>
-			<UiButton variant="primary" style="flex: 1;" @click="pairNewDevice" :disabled="!!usbCapabilityIssue" :title="usbCapabilityIssue?.title">Pair New Device</UiButton>
+			<UiButton variant="primary" style="flex: 1;" @click="pairNewDevice" :disabled="!!usbCapabilityIssue" :title="usbCapabilityIssue?.title">Connect a new USB SDR</UiButton>
 			<UiButton @click="devicePicker.show = false">Cancel</UiButton>
 		</template>
 	</UiDialog>

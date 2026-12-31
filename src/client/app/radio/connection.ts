@@ -74,6 +74,7 @@ export const connectionMethods = {
 		this.deviceInfoCollapsed = true;
 		this.info.device = null;
 		this.devicePicker.show = false;
+		this.connectProblem = '';
 		this.showMsg('Connecting...');
 		try {
 			const ok = await this.backend.open({
@@ -101,13 +102,14 @@ export const connectionMethods = {
 					useSupportedSampleRate(this, caps.sampleRates);
 				}
 
+				this.sidebarOpen = false;
 				this.showMsg('Connected to ' + this.info.boardName);
 				await this.startStream();
 			} else {
-				this.showMsg('Failed to open device.');
+				reportProblem(this, 'Failed to open device.');
 			}
 		} catch (e) {
-			this.showMsg('Connect Error: ' + errorMessage(e));
+			reportProblem(this, 'Connect Error: ' + errorMessage(e));
 		}
 	},
 
@@ -129,6 +131,7 @@ export const connectionMethods = {
 		if ((kind === 'mock' && !import.meta.env.DEV) || !this.backend) return;
 		this._initAudioCtx(); // create AudioContext within user gesture
 		const label = kind === 'mock' ? 'Mock SDR' : 'BirriaSDR bridge';
+		this.connectProblem = '';
 		this.showMsg(`Connecting ${label}...`);
 		try {
 			const ok = await this.backend.open(kind);
@@ -151,20 +154,22 @@ export const connectionMethods = {
 				}
 				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 
+				this.sidebarOpen = false;
 				this.showMsg(`Connected to ${label}`);
 				// Sweep mode is still on after a lost connection; carry on with it.
 				if (this.sweepMode() || this.fastLiveView()) await this.startSweep();
 				else await this.startStream();
 			} else {
-				this.showMsg(`Failed to open ${label}.`);
+				reportProblem(this, `Failed to open ${label}.`);
 			}
 		} catch (e) {
-			this.showMsg(`${label} connect error: ` + errorMessage(e));
+			reportProblem(this, errorMessage(e));
 		}
 	},
 	/** Show a device's own message; a lost connection also ends reception instead of leaving a frozen picture. */
 	onDeviceNotice(this: AppInstance, message: string, lost: boolean) {
-		this.showMsg(message);
+		if (lost) reportProblem(this, message);
+		else this.showMsg(message);
 		if (!lost) return;
 		(async () => {
 			if (this.running) await this.togglePlay();
@@ -507,4 +512,11 @@ function useSupportedSampleRate(app: AppInstance, sampleRates: readonly number[]
 function prepareLiveView(app: AppInstance) {
 	app.sweep.active = false;
 	clearDecoderSources(app);
+}
+
+/** The start screen shows why there is no picture; only while sharing, when it isn't up, does it take a message. */
+function reportProblem(app: AppInstance, message: string) {
+	app.connectProblem = message;
+	if (app.remoteMode === 'none') app.snackbar.show = false;
+	else app.showMsg(message);
 }

@@ -107,6 +107,26 @@ export const sweepMethods = {
 		const index = band?.channels.findIndex((channel) => Math.abs(channel - freqMHz) <= 3) ?? -1;
 		return band && index >= 0 ? channelLabel(band, index) : '';
 	},
+	/** Zoom out to everything received. "Previous zoom" goes back. */
+	showWholeRange(this: AppInstance) {
+		const { zoomScale, zoomOffset } = this.view;
+		this.sweep.zoomHistory.push({ zoomScale, zoomOffset });
+		if (this.sweep.zoomHistory.length > ZOOM_HISTORY_LIMIT) this.sweep.zoomHistory.shift();
+		Object.assign(this.view, { zoomScale: 1, zoomOffset: 0 });
+		this.applyZoomToEngine();
+	},
+	/** One line under the mode buttons: what this mode shows and what it is good for. */
+	viewHint(this: AppInstance) {
+		if (this.sweep.enabled) return 'Scans the whole range over and over. Best for seeing all pilots at once.';
+		if (this.deviceCapabilities?.deviceType === 'birria' && !this.fastLiveView())
+			return 'Slower picture while sharing, Signal Discovery or a frequency shift is on.';
+		const spanMHz = this.fastLiveView() && this.channelId() ? CHANNEL_SPAN_MHZ : this.radio.sampleRate / 1e6;
+		return `Stays on ${spanMHz} MHz around one frequency. Best for watching one signal closely.`;
+	},
+	/** Normal mode on the stick doesn't sweep; it delivers waterfall lines. */
+	sweepRateText(this: AppInstance) {
+		return `${this.sweep.rate.toFixed(this.sweep.rate < 100 ? 1 : 0)} ${this.sweep.enabled ? 'sweeps/s' : 'lines/s'}`;
+	},
 	/** Bin width choices for the dropdown, in kHz. */
 	sweepBinWidthOptions() {
 		return SWEEP_BIN_WIDTHS_HZ.map((hz) => ({ value: hz / 1e3, label: `${formatKHz(hz / 1e3)} kHz` }));
@@ -205,7 +225,8 @@ export const sweepMethods = {
 			} catch {
 				/* Best-effort cleanup; the original error is the one worth showing. */
 			}
-			this.showMsg('Error starting sweep: ' + errorMessage(error));
+			// A lost connection has already said why.
+			if (!this.connectProblem) this.showMsg('Error starting sweep: ' + errorMessage(error));
 			this.running = false;
 		}
 	},

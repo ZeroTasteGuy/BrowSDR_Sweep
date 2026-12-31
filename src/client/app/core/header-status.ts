@@ -25,7 +25,12 @@ export default defineComponent({
 				);
 			}
 			if (r.sweep.active && r.running)
-				list.push({ id: 'sweep', text: r.sweep.rate.toFixed(1) + ' sweeps/s', tone: 'good', title: 'Sweep speed' });
+				list.push({
+					id: 'sweep',
+					text: r.sweepRateText(),
+					tone: 'good',
+					title: r.sweepMode() ? 'How often the whole range is scanned' : 'New waterfall lines per second',
+				});
 			if (r.autoGain.enabled && r.connected && r.autoGainSupported()) {
 				const overload = r.autoGain.overload;
 				list.push({

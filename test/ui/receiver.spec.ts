@@ -173,7 +173,7 @@ describe('receiver uses the shared UI', () => {
 		expect(wrapper.vm.devicePicker.devices[0].device).toBe(device);
 		const connectDevice = vi.fn();
 		await wrapper.setData({ workspace: { connectDevice } });
-		await wrapper.get('.device-picker-item').trigger('click');
+		await wrapper.get('.device-picker-list .device-picker-item').trigger('click');
 		expect(connectDevice).toHaveBeenCalledWith(wrapper.vm, device);
 	});
 	it('updates only the affected VFO panel for decoder telemetry and no panels for receiver stats', async () => {
@@ -236,7 +236,7 @@ describe('receiver uses the shared UI', () => {
 		expect(
 			wrapper
 				.findAll('button')
-				.find((button) => button.text() === 'Pair New Device')!
+				.find((button) => button.text() === 'Connect a new USB SDR')!
 				.attributes('disabled'),
 		).toBeDefined();
 		const demo = vi.fn();
@@ -254,7 +254,7 @@ describe('receiver uses the shared UI', () => {
 		wrapper = mount(ReceiverView);
 		await wrapper.vm.connect();
 		expect(wrapper.get('[role=dialog]').text()).not.toContain('Mock SDR');
-		expect(wrapper.findAll('button').some((button) => button.text() === 'Pair New Device')).toBe(true);
+		expect(wrapper.findAll('button').some((button) => button.text() === 'Connect a new USB SDR')).toBe(true);
 		const connectDevice = vi.fn();
 		const open = vi.fn();
 		await wrapper.setData({ workspace: { connectDevice }, backend: { open } });
@@ -295,7 +295,7 @@ describe('receiver uses the shared UI', () => {
 		wrapper = mount(ReceiverView, { attachTo: document.body });
 		await wrapper.setData({ connected: true });
 		const panels = wrapper.findAllComponents(components.UiPanel);
-		const radio = panels.find((panel) => panel.props('label') === 'Radio')!;
+		const radio = panels.find((panel) => panel.props('label') === 'Gain and radio')!;
 		await radio.find('input').setValue('106.5');
 		expect(wrapper.vm.radio.centerFreq).toBe(106.5);
 		await radio.find('[role=button]').trigger('click');
@@ -327,11 +327,11 @@ describe('receiver uses the shared UI', () => {
 			gains: { 'USB Format': 0 },
 		});
 		const format = wrapper.get('select[aria-label="USB Format"]');
-		expect(wrapper.get('.radio-advanced').findComponent(components.UiPanelHeader).props('label')).toBe('Advanced');
-		expect(wrapper.get('.radio-advanced .panel-body').isVisible()).toBe(false);
-		await wrapper.get('.radio-advanced [role=button]').trigger('keydown', { key: 'Enter' });
+		expect(wrapper.get('.radio-advanced:not(.device-info)').findComponent(components.UiPanelHeader).props('label')).toBe('Advanced');
+		expect(wrapper.get('.radio-advanced:not(.device-info) .panel-body').isVisible()).toBe(false);
+		await wrapper.get('.radio-advanced:not(.device-info) [role=button]').trigger('keydown', { key: 'Enter' });
 		expect(wrapper.vm.radioAdvanced).toBe(true);
-		expect(wrapper.get('.radio-advanced .panel-body').isVisible()).toBe(true);
+		expect(wrapper.get('.radio-advanced:not(.device-info) .panel-body').isVisible()).toBe(true);
 		expect(format.attributes('disabled')).toBeDefined();
 		await wrapper.setData({ running: false });
 		expect(format.attributes('disabled')).toBeUndefined();

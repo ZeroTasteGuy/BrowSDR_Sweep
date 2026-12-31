@@ -93,6 +93,7 @@ export interface ReceiverInternals {
 	_connectingDevice?: boolean;
 	_playChanging?: boolean;
 	_restarting?: Promise<void>;
+	_snackbarTimer?: ReturnType<typeof setTimeout>;
 	_disconnecting?: boolean;
 	_applyingSync?: boolean;
 	/** Identifies the running continuous auto gain loop. */
@@ -156,6 +157,7 @@ export interface ReceiverMethods {
 	restartReception(): Promise<void>;
 	sweepBinWidthOptions(): Array<{ value: number; label: string }>;
 	sweepError(): string;
+	sweepRateText(): string;
 	sweepRangeNote(): string;
 	peakFadeOptions(): Array<{ value: number; label: string }>;
 	sweepPresets(): SweepPreset[];

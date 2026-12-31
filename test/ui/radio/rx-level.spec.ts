@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 it('keeps slider scales and the unedited bound fixed, including at crossing limits', async () => {
 	const receiver = reactive({ display: { minDB: -110, maxDB: -50, autoLevels: false }, running: false });
 	const wrapper = mount(ContrastControls, { global: { provide: { receiver } } });
-	const sliders = wrapper.findAll('input[type=range]');
+	const sliders = [wrapper.get('[aria-label="Floor level"]'), wrapper.get('[aria-label="Top level"]')];
 	await sliders[0].setValue(-80);
 	expect(receiver.display).toMatchObject({ minDB: -80, maxDB: -50 });
 	expect(sliders[1].attributes('min')).toBe('-199');
@@ -96,7 +96,7 @@ it('switches auto levels off when a level is set by hand or reset, and never tou
 	});
 	const wrapper = mount(ContrastControls, { global: { provide: { receiver } } });
 	const toggle = wrapper.get('input[type=checkbox]');
-	await wrapper.findAll('input[type=range]')[0].setValue(-90);
+	await wrapper.get('[aria-label="Floor level"]').setValue(-90);
 	expect(receiver.display).toEqual({ minDB: -90, maxDB: -50, autoLevels: false });
 	await toggle.setValue(true);
 	expect(receiver.display.autoLevels).toBe(true);

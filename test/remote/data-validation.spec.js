@@ -140,6 +140,7 @@ describe('bookmark data boundaries', () => {
 				{ type: 'individual', name: 'VTX', freq: 5800, mode: 'wfm' },
 			],
 			showVfos: false,
+			sweepMode: () => false,
 			vfos,
 			radio: { centerFreq: 100, sampleRate: 20e6 },
 			showMsg: vi.fn(),

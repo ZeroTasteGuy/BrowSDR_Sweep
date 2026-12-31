@@ -191,6 +191,10 @@ input[type='range'] {
 	background: var(--btn-bg);
 	border-color: var(--border);
 }
+.btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
 .btn-primary {
 	background: var(--accent-soft);
 	border-color: var(--accent);
@@ -356,4 +360,103 @@ input[type='range'] {
 .view-sliders .smooth-axes:hover,
 .view-sliders .auto-levels:hover {
 	border-color: var(--accent);
+}
+
+/* ── Start screen: what to do before a receiver is connected ── */
+.start-screen {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(420px, calc(100% - 16px));
+	height: fit-content;
+	max-height: calc(100% - 16px);
+	margin: auto;
+	padding: 16px;
+	background: var(--bg-panel);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	overflow-y: auto;
+}
+.start-screen h2 {
+	margin: 0 0 4px;
+	font-size: 18px;
+	font-weight: 600;
+	color: var(--text-main);
+}
+.start-screen .start-problem {
+	margin: 0 0 4px;
+	padding: 10px 12px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--bad);
+	background: #1c1012;
+	border: 1px solid #5a2323;
+	border-radius: 6px;
+}
+.start-screen button,
+.start-screen button:last-child {
+	flex: none;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg-raised);
+}
+.start-screen button:hover {
+	border-color: var(--accent);
+}
+
+/* ── View panel ── */
+.source-connected {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+}
+.source-connected .source-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+}
+.source-connected .btn {
+	flex: none;
+	width: auto;
+	margin-left: auto;
+}
+.view-mode,
+.zoom-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.view-mode .active {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: #cfe6ff;
+}
+.view-hint {
+	/* Two lines in every mode, so switching doesn't move the controls below. */
+	min-height: 3em;
+	margin: 0;
+}
+.wide-select {
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.wide-select label {
+	flex: 0 0 100%;
+}
+.wide-select select {
+	flex: 1;
+	width: 100%;
+	min-width: 0;
+}
+.slider-group .val {
+	flex: none;
+	width: 46px;
+	white-space: nowrap;
 }

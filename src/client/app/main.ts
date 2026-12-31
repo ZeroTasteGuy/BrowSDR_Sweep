@@ -13,7 +13,7 @@ import { createApp, markRaw } from 'vue';
 import receiverTemplate from './templates/receiver';
 import VfoPanel from './radio/vfo-panel';
 import RxLevel from './radio/rx-level';
-import GainReset from './radio/gain-settings';
+import GainReset, { gainHelp } from './radio/gain-settings';
 import ContrastControls from './display/contrast-controls';
 import { watchContrast } from './display/contrast';
 import { createWorkspace } from './workspace/workspace';
@@ -42,6 +42,7 @@ import { rtl433Methods } from './decoders/rtl433';
 import HeaderTools from './workspace/receiver-tools';
 import HeaderStatus from './core/header-status';
 import ViewSliders from './display/view-sliders';
+import StartScreen from '@/app/radio/start-screen';
 import DiscoveryPanel from './discovery/panel';
 import * as uiComponents from '@/ui';
 import { coreCapabilityIssues } from '@/platform/browser-capabilities';
@@ -65,6 +66,7 @@ const Receiver = {
 		HeaderTools,
 		HeaderStatus,
 		ViewSliders,
+		StartScreen,
 		DiscoveryPanel,
 	},
 	provide(this: AppInstance) {
@@ -91,6 +93,7 @@ const Receiver = {
 		...remoteMethods,
 		...autoGainMethods,
 		...sweepMethods,
+		gainHelp,
 		...rtl433Methods,
 		...adsbMethods,
 		...aisMethods,

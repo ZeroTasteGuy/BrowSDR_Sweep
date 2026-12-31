@@ -49,12 +49,12 @@ export const AddSdrWithoutUsb: Story = {
 				<div class="device-picker-list"><UiButton variant="device" @click="demo = true; open = false">
 					<span class="device-picker-name">Mock SDR</span><span class="device-picker-meta">Simulated receiver for testing</span>
 				</UiButton></div>
-				<template #footer><UiButton variant="primary" disabled>Pair New Device</UiButton><UiButton @click="open = false">Cancel</UiButton></template>
+				<template #footer><UiButton variant="primary" disabled>Connect a new USB SDR</UiButton><UiButton @click="open = false">Cancel</UiButton></template>
 			</UiDialog><p v-if="demo" role="status">Mock SDR selected</p>`,
 	}),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByRole('button', { name: 'Pair New Device' })).toBeDisabled();
+		await expect(canvas.getByRole('button', { name: 'Connect a new USB SDR' })).toBeDisabled();
 		await expect(canvas.getByRole('link')).toHaveAttribute('href', 'https://caniuse.com/webusb');
 		await userEvent.click(canvas.getByRole('button', { name: /Mock SDR/ }));
 		await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();

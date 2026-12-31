@@ -51,7 +51,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 		await new Promise<void>((resolve, reject) => {
 			ws.onopen = () => resolve();
 			ws.onerror = () =>
-				reject(new Error('BirriaSDR bridge not running. Start BirriaSweep (START_BRIDGE_ONLY or START_WITH_PAGE) and try again.'));
+				reject(new Error('BirriaSweep is not running, so the Wi-Fi stick is out of reach. Start it on this computer, then try again.'));
 		});
 		ws.onmessage = (event) => {
 			if (typeof event.data === 'string') {
