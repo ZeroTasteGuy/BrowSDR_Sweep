@@ -3,16 +3,24 @@ import type { ContrastRange } from './contrast.types';
 /** Where the noise floor and the strongest signal sit in the picture: 0 is its bottom edge, 1 its top. */
 const FLOOR_AT = 0.06;
 const PEAK_AT = 0.95;
-/** Without a signal, the noise is not stretched further than this. */
-const MIN_SPAN_DB = 20;
-/** The top goes by the strongest signal of the last one to two such periods, and comes down at this rate. */
-const PEAK_HOLD_MS = 2000;
-const PEAK_FALL_DB_PER_S = 20;
-/** How fast the picture glides to new levels, and how far they must move before it does. */
-const GLIDE_MS = 250;
-const FLOOR_MS = 400;
-const DEADBAND_DB = 1;
-/** After a gain change every level is new: follow at once for this long. */
+/** Without a signal the picture still spans this much, so bare noise stays near the bottom. */
+const MIN_SPAN_DB = 30;
+/**
+ * The top goes by the strongest signal of the last one to two such periods. Wi-Fi and ExpressLRS packets differ by
+ * tens of dB from one moment to the next; over seconds their strongest hardly changes. It comes down at this rate.
+ */
+const PEAK_HOLD_MS = 5000;
+const PEAK_FALL_DB_PER_S = 4;
+/** Only a level reached in this many frames of that time counts as a signal; a lone spike doesn't move the picture. */
+const SIGNAL_FRAMES = 3;
+/** The picture glides to new levels, faster when the strongest signal would be cut off. */
+const GLIDE_MS = 600;
+const RISE_MS = 200;
+const FLOOR_MS = 800;
+/** How far the levels must move before the picture does. Room above the signal is less urgent than none. */
+const DEADBAND_DB = 1.5;
+const TOO_HIGH_DB = 4;
+/** After a gain change the noise floor is new: follow at once for this long. */
 const FAST_MS = 600;
 
 const BLOCKS = 64;
@@ -56,20 +64,20 @@ export function levelRange(floor: number, peak: number): ContrastRange {
 
 /**
  * Keeps the strongest signal just below the top of the picture and the noise floor just above its bottom,
- * whatever the transmitter power or the gain. The top rises at once, so nothing is ever cut off, and comes
- * down slowly, so a signal sent in bursts doesn't make the picture pump.
+ * whatever the transmitter power or the gain. The top rises within a few tenths of a second and comes down
+ * slowly, so signals sent in bursts don't make the picture pump.
  */
 export class AutoLevels {
 	private floor: number | undefined;
 	private peak = -Infinity;
-	/** The strongest in this period and in the one before. */
-	private recent = [-Infinity, -Infinity];
+	/** The strongest few frames of this period and of the one before, strongest first. */
+	private recent: [number[], number[]] = [[], []];
 	private periodAt = 0;
 	private at = 0;
 	private fastUntil = 0;
 	private gliding = false;
 
-	/** The gain changed: levels from before mean nothing any more. */
+	/** The gain changed, and with it the noise floor. The strongest signal still follows in its own time. */
 	gainChanged(now: number) {
 		this.fastUntil = now + FAST_MS;
 	}
@@ -86,16 +94,15 @@ export class AutoLevels {
 		if (!this.follow(trace, rows, now, elapsed, fast)) return null;
 
 		const target = levelRange(this.floor ?? 0, this.peak);
-		if (first || fast) return target;
-		const span = shown.maxDB - shown.minDB;
-		// Nothing may be cut off: make room now, not gradually.
-		const maxDB = this.peak > shown.maxDB - span * 0.01 ? target.maxDB : shown.maxDB;
-		const off = Math.max(Math.abs(target.minDB - shown.minDB), Math.abs(target.maxDB - maxDB));
-		if (off > DEADBAND_DB) this.gliding = true;
-		else if (off < 0.1) this.gliding = false;
-		if (!this.gliding) return maxDB === shown.maxDB ? null : { minDB: shown.minDB, maxDB };
-		const part = 1 - Math.exp(-elapsed / GLIDE_MS);
-		return { minDB: shown.minDB + (target.minDB - shown.minDB) * part, maxDB: maxDB + (target.maxDB - maxDB) * part };
+		if (first) return target;
+		const above = target.maxDB - shown.maxDB;
+		const below = Math.abs(target.minDB - shown.minDB);
+		if (above > DEADBAND_DB || above < -TOO_HIGH_DB || below > DEADBAND_DB) this.gliding = true;
+		else if (Math.max(Math.abs(above), below) < 0.1) this.gliding = false;
+		if (!this.gliding) return null;
+		const cutOff = this.peak > shown.maxDB;
+		const part = 1 - Math.exp(-elapsed / (cutOff || fast ? RISE_MS : GLIDE_MS));
+		return { minDB: shown.minDB + (target.minDB - shown.minDB) * part, maxDB: shown.maxDB + above * part };
 	}
 
 	/** Follow the noise floor and the strongest signal. False if there is nothing to go by. */
@@ -107,14 +114,14 @@ export class AutoLevels {
 		if (!floors.length || !(peak > EMPTY_DB)) return false;
 		const floor = Math.min(...floors);
 		this.floor = this.floor === undefined || fast ? floor : this.floor + (floor - this.floor) * (1 - Math.exp(-elapsed / FLOOR_MS));
-		if (fast) this.recent = [peak, peak];
 		if (now - this.periodAt > PEAK_HOLD_MS) {
-			this.recent = [peak, this.recent[0]];
+			this.recent = [[], this.recent[0]];
 			this.periodAt = now;
 		}
-		this.recent[0] = Math.max(this.recent[0], peak);
-		const held = Math.max(...this.recent);
-		this.peak = fast ? peak : Math.max(held, this.peak - (PEAK_FALL_DB_PER_S * elapsed) / 1000);
+		const strongestFirst = (a: number, b: number) => b - a;
+		this.recent[0] = [...this.recent[0], peak].sort(strongestFirst).slice(0, SIGNAL_FRAMES);
+		const held = this.recent.flat().sort(strongestFirst).slice(0, SIGNAL_FRAMES).at(-1) ?? peak;
+		this.peak = Math.max(held, this.peak - (PEAK_FALL_DB_PER_S * elapsed) / 1000);
 		return true;
 	}
 }

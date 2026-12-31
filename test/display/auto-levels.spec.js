@@ -42,23 +42,26 @@ const start = () => ({ levels: new AutoLevels(), shown: { minDB: -90, maxDB: -74
 describe.each(['run1', 'run2'])('auto levels on the recorded VTX, %s', (name) => {
 	const vtx = spectra[name];
 
-	it('keeps peak and noise floor in the same place while the VTX gets 25 dB weaker or 10 dB stronger', () => {
+	it('brings peak and noise floor back to the same place when the VTX gets 25 dB weaker or 10 dB stronger', () => {
 		const state = start();
+		run(state, () => ({ trace: line(vtx) }), 100);
 		for (const change of [0, -10, -25, 10, 0]) {
-			const result = run(state, () => ({ trace: line(vtx, change) }), 6000);
-			expect(result.cut).toBe(0);
+			const result = run(state, () => ({ trace: line(vtx, change) }), 18_000);
+			// Of about 1,100 frames: the top gets there within half a second.
+			expect(result.cut).toBeLessThan(30);
+			expect(result.moved).toBeLessThan(4);
 			if (change > -20) expect(result.peak).toBeGreaterThan(0.86);
 			expect(result.floor).toBeGreaterThan(0.02);
 			expect(result.floor).toBeLessThan(0.12);
 		}
 	});
 
-	it('follows a gain change of the receiver at once', () => {
+	it('follows a gain change of the receiver', () => {
 		const state = start();
 		const before = run(state, () => ({ trace: line(vtx) }), 4000);
 		state.levels.gainChanged(state.now);
-		const after = run(state, () => ({ trace: line(vtx, 0, -12) }), 700);
-		expect(after.peak).toBeCloseTo(before.peak, 1);
+		const after = run(state, () => ({ trace: line(vtx, 0, -12) }), 16_000);
+		expect(Math.abs(after.peak - before.peak)).toBeLessThan(0.1);
 		expect(after.floor).toBeCloseTo(before.floor, 1);
 	});
 
@@ -71,6 +74,50 @@ describe.each(['run1', 'run2'])('auto levels on the recorded VTX, %s', (name) =>
 		expect(Math.abs(state.shown.minDB - minDB)).toBeLessThan(1.5);
 		expect(Math.abs(state.shown.maxDB - maxDB)).toBeLessThan(1.5);
 	});
+});
+
+it('leaves bare noise near the bottom instead of stretching it over the picture', () => {
+	const state = start();
+	const vtx = spectra.run1;
+	const result = run(state, () => ({ trace: line({ off: vtx.off, on: vtx.off }) }), 15_000);
+	expect(result.floor).toBeGreaterThan(0.03);
+	expect(result.floor).toBeLessThan(0.1);
+	expect(result.peak).toBeLessThan(0.3);
+	expect(state.shown.maxDB - state.shown.minDB).toBeGreaterThanOrEqual(29);
+});
+
+it('ignores a lone spike, but not a signal that lasts', () => {
+	const state = start();
+	const noise = () => line({ off: spectra.run1.off, on: spectra.run1.off });
+	run(state, () => ({ trace: noise() }), 6000);
+	const { maxDB } = state.shown;
+	run(state, (t) => ({ trace: noise().fill(t === 2000 ? -10 : -64, 100, 101) }), 6000);
+	expect(Math.abs(state.shown.maxDB - maxDB)).toBeLessThan(2);
+	run(state, () => ({ trace: noise().fill(-10, 100, 101) }), 1500);
+	expect(state.shown.maxDB).toBeGreaterThan(-10);
+});
+
+it('stays put while Wi-Fi and ExpressLRS packets jump by 40 dB', () => {
+	const state = start();
+	const frame = () => {
+		const trace = Float32Array.from({ length: 2048 }, () => -112 + 3 * random());
+		if (random() < 0.3) {
+			const strength = -100 + 45 * random();
+			const at = Math.floor(random() * 3) * 600;
+			for (let i = at; i < at + 500; i++) trace[i] = strength + 3 * random();
+		}
+		trace[Math.floor(random() * 2000)] = -85 + 25 * random();
+		return { trace };
+	};
+	run(state, frame, 10_000);
+	const before = state.shown;
+	const tops = [];
+	for (let i = 0; i < 60; i++) {
+		expect(run(state, frame, 1000).moved).toBeLessThan(1);
+		tops.push(state.shown.maxDB);
+		expect(Math.abs(state.shown.minDB - before.minDB)).toBeLessThan(2);
+	}
+	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
 });
 
 it('goes by the quietest lines when the signal fills the view in bursts', () => {

@@ -54,6 +54,10 @@ export function createGainGovernor(raiseReadings = RAISE_READINGS) {
 			lower = 0;
 			return { act: true };
 		},
+		/** A reading that asks for no change: the ones before and after it are not in a row. */
+		settled() {
+			raise = lower = 0;
+		},
 		/** Forget the ceiling after a retune or a new target: the old overload no longer applies. */
 		reset() {
 			raise = lower = 0;

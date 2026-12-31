@@ -3,7 +3,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { limeGainTotal, nextLimeGain } from '@/radio/lime-auto-gain';
 import type { LimeGains, HackRFGains, StickGains, DeviceCapabilities, RxLevel, AutoGainMode } from '@/radio/types';
 import { createHackRFGainAdjustment, hackrfGainTotal } from '@/radio/hackrf-auto-gain';
-import { nextStickGain, stickGainTotal } from '@/radio/stick-auto-gain';
+import { StickAutoGain, stickGainTotal } from '@/radio/stick-auto-gain';
 import { createGainGovernor } from '@/radio/auto-gain-governor';
 import { receiverOverloaded } from '@/radio/auto-gain-level';
 import type { AutoGainPreset, GainStep } from './types';
@@ -77,13 +77,22 @@ export const autoGainMethods = {
 		let tuned = '';
 		let adjustHackrf = createHackRFGainAdjustment(0.5, false);
 		let after = Date.now() + 150;
-		const stick = this.deviceCapabilities?.deviceType === 'birria';
-		// Each change interrupts the stick's sweep, so be slow to raise its gain, and give it time to apply one.
-		const governor = createGainGovernor(stick ? STICK_RAISE_READINGS : undefined);
+		const stick = this.deviceCapabilities?.deviceType === 'birria' ? new StickAutoGain() : null;
+		// The stick's readings are already weighed over seconds. It needs more time to apply a change.
+		const governor = createGainGovernor(stick ? 1 : undefined);
 		const settleMs = stick ? 400 : 150;
 		const begun = Date.now();
 		/** The last gains that held steady, the first fallback on overload. */
 		const memory: { locked: Record<string, number> | null } = { locked: null };
+		const forget = () => {
+			governor.reset();
+			stick?.reset();
+			memory.locked = null;
+		};
+		const plan = (level: RxLevel, isHackrf: boolean) =>
+			stick
+				? planStickStep(this, level, stick, governor)
+				: planLoopStep(this, level, isHackrf ? (gains) => adjustHackrf(gains as HackRFGains, level) : null, governor, memory);
 		this.autoGain.status = 'Measuring receiver level…';
 		try {
 			while (wanted()) {
@@ -95,31 +104,23 @@ export const autoGainMethods = {
 				if (key !== settings) {
 					settings = key;
 					adjustHackrf = createHackRFGainAdjustment(preference, this.autoGain.allowAmp);
-					governor.reset();
-					memory.locked = null;
+					forget();
 				}
 				if (tuning() !== tuned) {
 					// Readings taken before a retune describe the old band.
 					tuned = tuning();
 					after = Date.now() + 150;
-					governor.reset();
-					memory.locked = null;
+					forget();
 				}
 				const level = await this.backend.getRxLevel();
 				if (!wanted()) break;
 				if (!level && stick) reportSilentBridge(this, begun);
 				if (!isFresh(level, after)) continue;
 				this.autoGain.level = level;
-				this.autoGain.overload = receiverOverloaded(level);
-				const proposal = planLoopStep(
-					this,
-					level,
-					isHackrf ? (gains) => adjustHackrf(gains as HackRFGains, level) : null,
-					governor,
-					memory,
-				);
+				const proposal = plan(level, isHackrf);
 				if (!proposal) continue;
 				await applyLoopGains.call(this, gainNames(this), proposal, wanted);
+				stick?.reset();
 				after = Date.now() + settleMs;
 			}
 		} finally {
@@ -264,8 +265,6 @@ function startWithMinimumGain(capabilities: DeviceCapabilities | null, gains: Re
 const HACKRF_NAMES = ['Amp (14dB)', 'LNA', 'VGA'];
 const LIME_NAMES = ['LNA', 'TIA', 'PGA'];
 const STICK_NAMES = ['LNA', 'Filter', 'Digital'];
-/** Readings of a quarter second that must agree before the stick's gain goes up. */
-const STICK_RAISE_READINGS = 10;
 
 function isFresh(level: RxLevel | null, after: number): level is RxLevel {
 	return !!level && level.started >= after && Date.now() - level.timestamp <= 1000;
@@ -289,19 +288,14 @@ function planLoopStep(
 	governor: ReturnType<typeof createGainGovernor>,
 	memory: { locked: Record<string, number> | null },
 ): Record<string, number> | null {
+	app.autoGain.overload = receiverOverloaded(level);
 	const isHackrf = !!adjustHackrf;
 	const current = pickGains(app, gainNames(app));
-	const isStick = app.deviceCapabilities?.deviceType === 'birria';
-	const total = (gains: Record<string, number>) =>
-		isHackrf ? hackrfGainTotal(gains as HackRFGains) : isStick ? stickGainTotal(gains as StickGains) : limeGainTotal(gains as LimeGains);
+	const total = (gains: Record<string, number>) => (isHackrf ? hackrfGainTotal(gains as HackRFGains) : limeGainTotal(gains as LimeGains));
 	let next: GainStep;
 	try {
 		const preference = app.autoGain.target / 100;
-		next = adjustHackrf
-			? adjustHackrf(current)
-			: isStick
-				? nextStickGain(current as StickGains, level, preference)
-				: nextLimeGain(current as LimeGains, level, preference);
+		next = adjustHackrf ? adjustHackrf(current) : nextLimeGain(current as LimeGains, level, preference);
 	} catch (error) {
 		app.autoGain.status = errorMessage(error);
 		return null;
@@ -316,12 +310,39 @@ function planLoopStep(
 	// A change that only moves gain between stages is not worth a glitch in the waterfall.
 	if (next.done || (!ampChange && total(proposal) === total(current))) {
 		app.autoGain.status = next.done && next.reason !== 'Levels settled' ? next.reason : locked;
+		governor.settled();
 		if (!app.autoGain.overload) memory.locked = current;
 		return null;
 	}
 	const decision = governor.decide(total(current), total(proposal), app.autoGain.overload);
 	app.autoGain.status = decision.act ? next.reason : `${locked} · ${decision.held}`;
 	return decision.act ? proposal : null;
+}
+
+/** The same for the Wi-Fi stick, which goes by the last seconds. The status shows no levels, as packets make them jump. */
+function planStickStep(
+	app: AppInstance,
+	level: RxLevel,
+	stick: StickAutoGain,
+	governor: ReturnType<typeof createGainGovernor>,
+): Record<string, number> | null {
+	const current = pickGains(app, STICK_NAMES) as StickGains;
+	try {
+		const next = stick.next(current, level, app.autoGain.target / 100);
+		app.autoGain.overload = next.overloaded;
+		const locked = `Locked · LNA ${current.LNA}`;
+		if (next.done) {
+			app.autoGain.status = next.overloaded ? next.reason : locked;
+			governor.settled();
+			return null;
+		}
+		const decision = governor.decide(stickGainTotal(current), stickGainTotal(next.gains), next.overloaded);
+		app.autoGain.status = decision.act ? next.reason : `${locked} · ${decision.held}`;
+		return decision.act ? next.gains : null;
+	} catch (error) {
+		app.autoGain.status = errorMessage(error);
+		return null;
+	}
 }
 
 /**
