@@ -13,7 +13,16 @@ export const sweepMethods = {
 	},
 	sweepPresets(this: AppInstance) {
 		if (this.deviceCapabilities?.deviceType !== 'birria') return SWEEP_PRESETS;
-		return [...STICK_PRESETS, ...SWEEP_PRESETS.filter((preset) => birriaCanTune(preset.startMHz, preset.stopMHz))];
+		return [...SWEEP_PRESETS.filter((preset) => birriaCanTune(preset.startMHz, preset.stopMHz)), ...STICK_PRESETS];
+	},
+	/** The presets by band, so all ranges of one band stand together in the menu. */
+	sweepPresetGroups(this: AppInstance) {
+		const presets = this.sweepPresets();
+		return [
+			{ label: '5 GHz', presets: presets.filter((preset) => preset.startMHz >= 4000) },
+			{ label: '2.4 GHz', presets: presets.filter((preset) => preset.startMHz >= 2000 && preset.startMHz < 4000) },
+			{ label: 'Below 1 GHz', presets: presets.filter((preset) => preset.startMHz < 2000) },
+		].filter((group) => group.presets.length);
 	},
 	fpvBands() {
 		return FPV_BANDS;
@@ -61,6 +70,11 @@ export const sweepMethods = {
 	applyPresetMenu(this: AppInstance, id: string) {
 		if (id !== 'channel') {
 			this.applyChannel(id);
+			// A band is wider than normal mode shows.
+			if (id && !this.sweep.enabled) {
+				this.applySweepPreset(id);
+				this.sweep.enabled = true;
+			}
 			return;
 		}
 		const { startMHz, stopMHz } = this.sweep;

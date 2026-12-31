@@ -113,12 +113,12 @@
 					</UiFormRow>
 					<UiFormRow label="Preset" class="wide-select">
 						<UiSelect :model-value="presetMenuId()" @update:model-value="applyPresetMenu($event)" :disabled="autoGain.active" title="What to show: a common band, or a single channel. DJI and Walksnail sit inside the 5.8 GHz presets.">
-							<template v-if="sweep.enabled">
-								<option value="" disabled>Custom range</option>
-								<option v-for="preset in sweepPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
-							</template>
+							<option v-if="sweep.enabled" value="" disabled>Custom range</option>
 							<option v-else value="" :disabled="!fastLiveView()">Free centre</option>
 							<option value="channel" :disabled="!channelSet()">{{ channelSet() ? 'Single channel' : 'Single channel (pick a channel set first)' }}</option>
+							<optgroup v-for="group in sweepPresetGroups()" :key="group.label" :label="group.label + (sweep.enabled ? '' : ' (starts Sweep)')">
+								<option v-for="preset in group.presets" :key="preset.id" :value="preset.id" :disabled="remoteMode !== 'none'">{{ preset.label }}</option>
+							</optgroup>
 						</UiSelect>
 					</UiFormRow>
 					<UiFormRow label="Show channel" v-if="channelId()">

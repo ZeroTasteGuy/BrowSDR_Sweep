@@ -45,7 +45,7 @@ describe('Wi-Fi stick sweep planning', () => {
 
 	it('offers presets the connected device can sweep', () => {
 		const ids = (deviceType) => sweepMethods.sweepPresets.call({ deviceCapabilities: { deviceType } }).map((preset) => preset.id);
-		expect(ids('birria')).toEqual(['stick-full', 'stick-full-2g4', 'fpv-5g8', 'wide-5g8', '2g4']);
+		expect(ids('birria')).toEqual(['fpv-5g8', 'wide-5g8', '2g4', 'stick-full', 'stick-full-2g4']);
 		expect(ids('hackrf')).toEqual(['fpv-5g8', 'wide-5g8', '2g4', 'sub-ghz']);
 	});
 });

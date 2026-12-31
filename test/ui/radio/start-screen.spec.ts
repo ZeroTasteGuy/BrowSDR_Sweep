@@ -76,3 +76,14 @@ it('closes dialogs with Escape', async () => {
 	expect(wrapper.vm.showAbout).toBe(false);
 	wrapper.unmount();
 });
+
+it('offers every band in normal mode too, grouped, and starts sweep mode with the one picked', async () => {
+	const wrapper = mount(ReceiverView, { global: { mixins: [{ methods: { saveSetting() {} } }] } });
+	await wrapper.setData({ showVfos: false, connected: true, deviceCapabilities: stick });
+	const menu = wrapper.get('.wide-select select');
+	const band = menu.findAll('optgroup').find((group) => group.attributes('label')?.startsWith('2.4 GHz'))!;
+	expect(band.findAll('option').map((option) => option.attributes('value'))).toEqual(['2g4', 'stick-full-2g4']);
+	await menu.setValue('stick-full-2g4');
+	expect(wrapper.vm.sweep).toMatchObject({ enabled: true, startMHz: 2360, stopMHz: 2540 });
+	wrapper.unmount();
+});

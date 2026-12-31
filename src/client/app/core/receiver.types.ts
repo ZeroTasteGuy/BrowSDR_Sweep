@@ -164,6 +164,7 @@ export interface ReceiverMethods {
 	sweepRangeNote(): string;
 	peakFadeOptions(): Array<{ value: number; label: string }>;
 	sweepPresets(): SweepPreset[];
+	sweepPresetGroups(): Array<{ label: string; presets: SweepPreset[] }>;
 	fpvBands(): FpvBand[];
 	channelSet(): FpvBand | undefined;
 	channelPresets(): SweepPreset[];
