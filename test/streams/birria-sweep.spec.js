@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BirriaBridgeDevice } from '@/devices/birria/device';
-import { BirriaSweepAssembler, planDeviceSweep } from '@/devices/birria/sweep';
+import { BirriaSweepAssembler, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
 import { normalizedSweepRange, sweepMethods } from '@/app/radio/sweep';
 
 const request = (startMHz, stopMHz) => ({ startMHz, stopMHz, binWidthHz: 78_125 });
@@ -14,6 +14,15 @@ describe('Wi-Fi stick sweep planning', () => {
 
 	it('covers its 2.4 GHz range without rounding past the end', () => {
 		expect(planDeviceSweep('birria', request(2156, 2610))).toMatchObject({ startMHz: 2156, stopMHz: 2606, binCount: 450 / 0.078125 });
+	});
+
+	it('shows 40 MHz around the centre in live receive, moved inward at the band edges', () => {
+		expect(birriaLiveRange(5800)).toEqual({ startMHz: 5780, stopMHz: 5820 });
+		expect(birriaLiveRange(5732.4)).toEqual({ startMHz: 5712, stopMHz: 5752 });
+		for (const center of [2156, 2610, 4000, 7250]) {
+			const range = birriaLiveRange(center);
+			expect(planDeviceSweep('birria', { ...range, binWidthHz: 78_125 })).toMatchObject(range);
+		}
 	});
 
 	it('refuses ranges the stick cannot tune to, but only for the stick', () => {

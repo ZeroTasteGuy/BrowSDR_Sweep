@@ -308,11 +308,7 @@ function watchSweepSettings(this: AppInstance) {
 		if (restartTimer) clearTimeout(restartTimer);
 		restartTimer = setTimeout(() => {
 			restartTimer = null;
-			if (!this.running) return;
-			(async () => {
-				await this.togglePlay();
-				await this.togglePlay(true);
-			})().catch((error: unknown) => console.error(error));
+			this.restartReception().catch((error: unknown) => console.error(error));
 		}, delay);
 	};
 	this.$watch(
@@ -320,6 +316,13 @@ function watchSweepSettings(this: AppInstance) {
 		(enabled: boolean) => {
 			if (!enabled) this.sweep.active = false;
 			restart(0);
+		},
+	);
+	// Sharing, a frequency shift or signal discovery switch the Wi-Fi stick between its fast view and the ordinary stream.
+	this.$watch(
+		() => this.fastLiveView(),
+		(fast: boolean) => {
+			if (this.connected && this.running && !this.sweepMode() && this.sweep.active !== fast) restart(0);
 		},
 	);
 	// Show the range the device will really sweep (the stop rounds up to whole tuning steps).
@@ -333,7 +336,7 @@ function watchSweepSettings(this: AppInstance) {
 		() => {
 			showRealRange();
 			this.saveSetting();
-			if (this.sweep.enabled) restart(0);
+			if (this.sweep.active) restart(0);
 		},
 	);
 	this.$watch(
@@ -466,9 +469,7 @@ function watchRadioFrequency(this: AppInstance) {
 			freqDebounce = setTimeout(() => {
 				freqDebounce = null;
 
-				if (this.running && this.backend) {
-					this.backend.setFrequency(newVal, this.radio.frequencyShift).catch(console.error);
-				}
+				this.retune().catch(console.error);
 
 				if (this.remoteMode === 'host' && this._webrtc) {
 					this._webrtc?.sendCommand({ type: 'sync', radio: this.radio, gains: this.gains, locks: this.locks });

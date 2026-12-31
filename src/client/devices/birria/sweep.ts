@@ -1,4 +1,4 @@
-import { planSweep, SWEEP_TUNE_STEP_HZ } from '@/devices/hackrf/sweep';
+import { planSweep, SWEEP_MAX_MHZ, SWEEP_TUNE_STEP_HZ } from '@/devices/hackrf/sweep';
 import type { SweepPlan, SweepRequest } from '@/devices/hackrf/types';
 
 /** The bridge cuts its tunings to the requested range, so the stick isn't tied to whole 20 MHz steps. */
@@ -11,6 +11,17 @@ const BIRRIA_RANGES_MHZ = [
 
 export function birriaCanTune(startMHz: number, stopMHz = startMHz): boolean {
 	return BIRRIA_RANGES_MHZ.some(([low, high]) => startMHz >= low && stopMHz <= high);
+}
+
+/** The span of live receive. The bridge covers it with a single tuning, so it repeats without gaps. */
+const BIRRIA_LIVE_SPAN_MHZ = 40;
+
+/** The range live receive shows around a centre frequency, moved inward at the edges of what the stick receives. */
+export function birriaLiveRange(centerMHz: number): { startMHz: number; stopMHz: number } {
+	const band = BIRRIA_RANGES_MHZ.find(([low, high]) => centerMHz >= low && centerMHz <= high);
+	let startMHz = Math.round(centerMHz) - BIRRIA_LIVE_SPAN_MHZ / 2;
+	if (band) startMHz = Math.max(band[0], Math.min(Math.min(band[1], SWEEP_MAX_MHZ) - BIRRIA_LIVE_SPAN_MHZ, startMHz));
+	return { startMHz, stopMHz: startMHz + BIRRIA_LIVE_SPAN_MHZ };
 }
 
 /** What a range is rounded to on this device. Unknown devices get the finer step, so a saved range survives a reload. */

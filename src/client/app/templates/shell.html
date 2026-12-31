@@ -9,7 +9,7 @@
 				<svg v-else viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M5 5h14v14H5z"/></svg>
 		</UiButton>
 		<div class="vfo-displays" ref="headerVfos">
-			<template v-if="sweep.active && sweep.plan">
+			<template v-if="sweep.active && sweep.plan && sweepMode()">
 				<div class="big-freq" title="Sweep mode shows this whole range">{{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }}<span class="big-freq-unit">MHz</span></div>
 				<div class="freq-span">Sweep &middot; {{ (sweep.plan.binWidthHz / 1000).toFixed(0) }} kHz bins</div>
 			</template>
@@ -105,14 +105,16 @@
 								<option v-for="preset in sweepPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
 							</UiSelect>
 						</UiFormRow>
-						<UiFormRow v-if="sweep.zoomHistory.length">
-							<UiButton variant="secondary" style="width: 100%;" @click="previousSweepZoom" title="Go back to the zoom before your last drag-select">Previous zoom</UiButton>
-						</UiFormRow>
 						<UiFormRow label="Start">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
 						</UiFormRow>
 						<UiFormRow label="Stop">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.stopMHz" step="1" max="7250" title="Sweep stop. Rounded up to whole tuning steps (HackRF 20 MHz, Wi-Fi stick 5 MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
+						</UiFormRow>
+					</template>
+					<template v-if="sweep.enabled || fastLiveView()">
+						<UiFormRow v-if="sweep.zoomHistory.length">
+							<UiButton variant="secondary" style="width: 100%;" @click="previousSweepZoom" title="Go back to the zoom before your last drag-select">Previous zoom</UiButton>
 						</UiFormRow>
 						<UiFormRow label="Bin width">
 							<UiSelect v-model.number="sweep.binWidthKHz" title="Frequency resolution. Narrower bins show more detail but make each sweep slower and heavier to draw.">
@@ -146,7 +148,7 @@
 						<ol v-if="sweep.peakMarkers" class="sweep-peaks" aria-label="Strongest peaks">
 							<li v-for="slot in 5" :key="slot"><template v-if="sweep.peaks[slot - 1]">{{ sweep.peaks[slot - 1].freqMHz.toFixed(2) }} MHz<template v-if="peakChannel(sweep.peaks[slot - 1].freqMHz)"> &middot; {{ peakChannel(sweep.peaks[slot - 1].freqMHz) }}</template></template><template v-else>&ndash;</template></li>
 						</ol>
-						<p v-if="sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}</p>
+						<p v-if="sweep.enabled && sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}</p>
 						<p v-if="sweep.plan" class="sweep-note" role="status">{{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }} MHz &middot; {{ (sweep.plan.binWidthHz / 1000).toFixed(2) }} kHz bins<template v-if="running"> &middot; {{ sweep.rate.toFixed(1) }} sweeps/s</template></p>
 						<p class="sweep-note">Drag across the spectrum to zoom in on that part. The sweep range stays the same.</p>
 						<p class="sweep-note">Gain uses the {{ deviceCapabilities?.deviceType === 'birria' ? 'LNA, Filter and Digital' : 'LNA, VGA and Amp' }} controls below. Levels are relative, not calibrated.</p>

@@ -98,10 +98,7 @@ export const connectionMethods = {
 					// Let the gain watcher see this before reception starts, or it takes it for a manual change and turns auto gain off.
 					await this.$nextTick();
 
-					// If current sample rate isn't in the device's supported list, pick the closest
-					if (!caps.sampleRates.includes(this.radio.sampleRate)) {
-						this.radio.sampleRate = caps.sampleRates[caps.sampleRates.length - 1];
-					}
+					useSupportedSampleRate(this, caps.sampleRates);
 				}
 
 				this.showMsg('Connected to ' + this.info.boardName);
@@ -150,12 +147,13 @@ export const connectionMethods = {
 					this.gainDeviceType = caps.deviceType;
 					// Let the gain watcher see this before reception starts, or it takes it for a manual change and turns auto gain off.
 					await this.$nextTick();
+					useSupportedSampleRate(this, caps.sampleRates);
 				}
 				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 
 				this.showMsg(`Connected to ${label}`);
 				// Sweep mode is still on after a lost connection; carry on with it.
-				if (this.sweepMode()) await this.startSweep();
+				if (this.sweepMode() || this.fastLiveView()) await this.startSweep();
 				else await this.startStream();
 			} else {
 				this.showMsg(`Failed to open ${label}.`);
@@ -292,7 +290,7 @@ export const connectionMethods = {
 				navigator.mediaSession.setActionHandler('pause', null);
 				navigator.mediaSession.setActionHandler('stop', null);
 			}
-		} else if (this.sweepMode() && this.remoteMode === 'none') {
+		} else if ((this.sweepMode() && this.remoteMode === 'none') || this.fastLiveView()) {
 			await this.startSweep();
 		} else {
 			await this.startStream(isRestart);
@@ -498,6 +496,11 @@ function clearDecoderSources(receiver: AppInstance): void {
 	receiver.ble.status = [];
 	receiver.acars.status = [];
 	receiver.acars.sources = [];
+}
+
+/** A sample rate the device doesn't have would also mislabel the frequency axis. */
+function useSupportedSampleRate(app: AppInstance, sampleRates: readonly number[]) {
+	if (!sampleRates.includes(app.radio.sampleRate)) app.radio.sampleRate = sampleRates[sampleRates.length - 1];
 }
 
 /** Leave the sweep picture, also when reception didn't stop normally, and start decoders afresh. */

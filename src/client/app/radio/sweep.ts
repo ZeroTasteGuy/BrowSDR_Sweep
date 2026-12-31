@@ -1,7 +1,7 @@
 import * as Comlink from 'comlink';
 import type { AppInstance } from '@/app/core/receiver.types';
 import { SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
-import { birriaCanTune, planDeviceSweep } from '@/devices/birria/sweep';
+import { birriaCanTune, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
 import { errorMessage } from '@/platform/errors';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
 import { channelLabel, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
@@ -77,13 +77,47 @@ export const sweepMethods = {
 	sweepMode(this: AppInstance) {
 		return this.sweep.enabled && this.sweepAvailable();
 	},
+	/**
+	 * Normal mode on the Wi-Fi stick uses the sweep path on its one tuning: the bridge then delivers every line instead of a
+	 * few dozen snapshots a second. Sharing, VFOs, a frequency shift and signal discovery need the ordinary stream.
+	 */
+	fastLiveView(this: AppInstance) {
+		return (
+			this.deviceCapabilities?.deviceType === 'birria' &&
+			this.sweepAvailable() &&
+			!this.sweep.enabled &&
+			this.remoteMode === 'none' &&
+			!this.showVfos &&
+			!this.discovery.enabled &&
+			!this.radio.frequencyShift
+		);
+	},
+	/** Tune live receive to the current centre frequency. */
+	async retune(this: AppInstance) {
+		if (!this.running || !this.backend) return;
+		const { centerFreq, frequencyShift } = this.radio;
+		if (!this.fastLiveView()) await this.backend.setFrequency(centerFreq, frequencyShift);
+		else if (birriaCanTune(centerFreq)) await this.restartReception();
+		else this.showMsg(`The Wi-Fi stick can't receive ${centerFreq} MHz.`);
+	},
+	/** Stop and start again with the current settings. Requests wait for each other, so the last settings always apply. */
+	restartReception(this: AppInstance) {
+		this._restarting = (this._restarting ?? Promise.resolve())
+			.then(async () => {
+				if (!this.running) return;
+				await this.togglePlay();
+				await this.togglePlay(true);
+			})
+			.catch((error: unknown) => console.error(error));
+		return this._restarting;
+	},
 	async startSweep(this: AppInstance) {
 		if (this.running) return;
 		if (this.remoteMode !== 'none') {
 			this.showMsg('Sweep is unavailable while sharing or viewing a remote receiver.');
 			return;
 		}
-		const request = sweepRequest(this);
+		const request = this.fastLiveView() ? { ...sweepRequest(this), ...birriaLiveRange(this.radio.centerFreq) } : sweepRequest(this);
 		try {
 			this.sweep.plan = planDeviceSweep(this.deviceCapabilities?.deviceType, request);
 		} catch (error) {
