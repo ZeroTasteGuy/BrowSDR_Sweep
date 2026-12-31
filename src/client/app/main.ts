@@ -45,13 +45,9 @@ import ViewSliders from './display/view-sliders';
 import DiscoveryPanel from './discovery/panel';
 import * as uiComponents from '@/ui';
 import { coreCapabilityIssues } from '@/platform/browser-capabilities';
+import { setUpServiceWorker } from '@/platform/service-worker';
 
-// When a new service worker takes control (after update), reload to get fresh assets
-if ('serviceWorker' in navigator) {
-	navigator.serviceWorker.addEventListener('controllerchange', () => {
-		window.location.reload();
-	});
-}
+setUpServiceWorker().catch((error: unknown) => console.error(error));
 
 const Receiver = {
 	template: receiverTemplate,

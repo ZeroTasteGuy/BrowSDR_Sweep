@@ -133,7 +133,8 @@ export default defineConfig({
 		wasmAssetsPlugin(),
 		VitePWA({
 			registerType: 'autoUpdate',
-			injectRegister: 'script',
+			// Registered in platform/service-worker.ts, but not where the BirriaSDR bridge serves the page.
+			injectRegister: null,
 			workbox: {
 				skipWaiting: true,
 				clientsClaim: true,

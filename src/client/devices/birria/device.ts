@@ -1,3 +1,4 @@
+import { servedLocally } from '@/platform/service-worker';
 import type { SdrDevice, SdrDeviceInfo, GainControl } from '@/radio/types';
 
 /** Where the BirriaSDR bridge listens by default. */
@@ -10,8 +11,7 @@ export const BIRRIA_BRIDGE_URL = 'ws://127.0.0.1:8075';
 export function birriaBridgeUrl(): string {
 	const param = new URLSearchParams(location.search).get('bridge');
 	if (param) return param;
-	if (!import.meta.env.DEV && location.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
-		return `ws://${location.host}`;
+	if (servedLocally()) return `ws://${location.host}`;
 	return BIRRIA_BRIDGE_URL;
 }
 
