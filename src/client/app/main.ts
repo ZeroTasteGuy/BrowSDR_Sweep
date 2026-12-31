@@ -335,6 +335,14 @@ function watchSweepSettings(this: AppInstance) {
 			if (this.sweep.active) restart(0);
 		},
 	);
+	// A channel that the newly picked set doesn't have can't stay selected.
+	this.$watch(
+		() => this.sweep.channelBand,
+		() => {
+			const channel = this.sweep.liveChannelMHz;
+			if (channel && !this.channelSet()?.channels.includes(channel)) this.applyLiveChannel('').catch(console.error);
+		},
+	);
 	this.$watch(
 		() => this.sweep.waterfallSpeed,
 		() => this.saveSetting(),
@@ -438,6 +446,7 @@ function watchRadioFrequency(this: AppInstance) {
 	this.$watch(
 		() => this.radio.centerFreq,
 		(newVal: number, _oldVal: number) => {
+			if (newVal !== this.sweep.liveChannelMHz) this.sweep.liveChannelMHz = 0;
 			this.saveSetting();
 			if (freqDebounce) {
 				clearTimeout(freqDebounce);

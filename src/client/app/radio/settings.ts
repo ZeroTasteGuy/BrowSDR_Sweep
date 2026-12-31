@@ -154,6 +154,7 @@ function savedSweepSettings(sweep: AppInstance['sweep'] | undefined) {
 			peakMarkers: sweep.peakMarkers,
 			channelBand: sweep.channelBand,
 			waterfallSpeed: sweep.waterfallSpeed,
+			liveChannelMHz: sweep.liveChannelMHz,
 		}
 	);
 }

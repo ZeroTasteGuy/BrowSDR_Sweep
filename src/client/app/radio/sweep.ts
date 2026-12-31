@@ -4,7 +4,7 @@ import { SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
 import { birriaCanTune, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
 import { errorMessage } from '@/platform/errors';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
-import { channelLabel, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
+import { CHANNEL_SPAN_MHZ, channelLabel, channelPresets, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
 
 export const sweepMethods = {
 	peakFadeOptions() {
@@ -17,13 +17,41 @@ export const sweepMethods = {
 	fpvBands() {
 		return FPV_BANDS;
 	},
+	/** The set picked under Channels. */
+	channelSet(this: AppInstance) {
+		return FPV_BANDS.find((band) => band.id === this.sweep.channelBand);
+	},
+	/** One preset per channel of the set picked under Channels. */
+	channelPresets(this: AppInstance) {
+		const band = this.channelSet();
+		return band ? channelPresets(band) : [];
+	},
 	/** The preset matching the current range, or '' when the range was entered by hand. */
 	sweepPresetId(this: AppInstance) {
-		return ALL_PRESETS.find((preset) => preset.startMHz === this.sweep.startMHz && preset.stopMHz === this.sweep.stopMHz)?.id ?? '';
+		const { startMHz, stopMHz } = this.sweep;
+		return (
+			[...ALL_PRESETS, ...this.channelPresets()].find((preset) => preset.startMHz === startMHz && preset.stopMHz === stopMHz)?.id ?? ''
+		);
 	},
 	applySweepPreset(this: AppInstance, id: string) {
-		const preset = ALL_PRESETS.find((candidate) => candidate.id === id);
+		const preset = [...ALL_PRESETS, ...this.channelPresets()].find((candidate) => candidate.id === id);
 		if (preset) Object.assign(this.sweep, { startMHz: preset.startMHz, stopMHz: preset.stopMHz });
+	},
+	/** The channel normal mode is on, or ''. The Wi-Fi stick's fast view also shows 40 MHz around a channel, which isn't one. */
+	liveChannelId(this: AppInstance) {
+		const { centerFreq } = this.radio;
+		if (this.fastLiveView() && this.sweep.liveChannelMHz !== centerFreq) return '';
+		return this.channelPresets().find((preset) => preset.id === `channel-${centerFreq}`)?.id ?? '';
+	},
+	/** Tune normal mode to one channel; '' goes back to everything around the centre. */
+	async applyLiveChannel(this: AppInstance, id: string) {
+		const preset = this.channelPresets().find((candidate) => candidate.id === id);
+		const channel = preset ? preset.startMHz + CHANNEL_SPAN_MHZ / 2 : 0;
+		this.sweep.liveChannelMHz = channel;
+		this.saveSetting();
+		// A new centre is tuned by its own watcher.
+		if (channel && channel !== this.radio.centerFreq) this.radio.centerFreq = channel;
+		else await this.retune();
 	},
 	/** Start peak hold and the averaged peaks over, e.g. after moving a transmitter. */
 	clearSweepPeaks(this: AppInstance) {
@@ -52,7 +80,7 @@ export const sweepMethods = {
 	},
 	/** "R5" when a peak sits within 3 MHz of a channel of the selected band. */
 	peakChannel(this: AppInstance, freqMHz: number) {
-		const band = FPV_BANDS.find((candidate) => candidate.id === this.sweep.channelBand);
+		const band = this.channelSet();
 		const index = band?.channels.findIndex((channel) => Math.abs(channel - freqMHz) <= 3) ?? -1;
 		return band && index >= 0 ? channelLabel(band, index) : '';
 	},
@@ -117,7 +145,7 @@ export const sweepMethods = {
 			this.showMsg('Sweep is unavailable while sharing or viewing a remote receiver.');
 			return;
 		}
-		const request = this.fastLiveView() ? { ...sweepRequest(this), ...birriaLiveRange(this.radio.centerFreq) } : sweepRequest(this);
+		const request = this.fastLiveView() ? liveRequest(this) : sweepRequest(this);
 		try {
 			this.sweep.plan = planDeviceSweep(this.deviceCapabilities?.deviceType, request);
 		} catch (error) {
@@ -162,6 +190,13 @@ const MAX_ZOOM = 100;
 
 function sweepRequest(app: AppInstance) {
 	return { startMHz: app.sweep.startMHz, stopMHz: app.sweep.stopMHz, binWidthHz: app.sweep.binWidthKHz * 1e3 };
+}
+
+/** The fast view of normal mode: one channel if that was picked, otherwise all the stick receives around the centre. */
+function liveRequest(app: AppInstance) {
+	const { centerFreq } = app.radio;
+	const span = app.sweep.liveChannelMHz === centerFreq ? CHANNEL_SPAN_MHZ : undefined;
+	return { ...sweepRequest(app), ...birriaLiveRange(centerFreq, span) };
 }
 
 function formatKHz(kHz: number) {

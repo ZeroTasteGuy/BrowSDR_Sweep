@@ -10,12 +10,8 @@ export const SWEEP_PRESETS: SweepPreset[] = [
 	{ id: 'sub-ghz', label: '868 / 915 MHz control (860–940)', startMHz: 860, stopMHz: 940 },
 ];
 
-/** Only for the Wi-Fi stick: these aren't whole HackRF steps, and the HackRF is far too slow to show packets. The packet range has to fit in one tuning
- * beside the stick's blind spot at the centre, or the bridge sweeps it in steps and misses packets between them. */
-export const STICK_PRESETS: SweepPreset[] = [
-	{ id: 'stick-full', label: '5 GHz full (5080–6185)', startMHz: 5080, stopMHz: 6185 },
-	{ id: 'stick-packets', label: 'Packets F4 (5790–5810)', startMHz: 5790, stopMHz: 5810 },
-];
+/** Only for the Wi-Fi stick: not whole HackRF steps. */
+export const STICK_PRESETS: SweepPreset[] = [{ id: 'stick-full', label: '5 GHz full (5080–6185)', startMHz: 5080, stopMHz: 6185 }];
 
 /** Peak hold fade speeds in dB per second; 0 holds peaks until cleared. */
 export const PEAK_FADE_OPTIONS = [
@@ -44,6 +40,24 @@ export const FPV_BANDS: FpvBand[] = [
 /** A channel's display name: "R5" for band channels, or its own name in mixed sets. */
 export function channelLabel(band: FpvBand, index: number): string {
 	return band.labels?.[index] ?? `${band.id}${index + 1}`;
+}
+
+/**
+ * How much of the band one channel's own view shows. One HackRF step; on the Wi-Fi stick it fits in a single tuning
+ * beside the blind spot at the centre, so no packet is missed or cut.
+ */
+export const CHANNEL_SPAN_MHZ = 20;
+
+/** A preset for each channel of a set, lowest frequency first. */
+export function channelPresets(band: FpvBand): SweepPreset[] {
+	return band.channels
+		.map((channel, index) => ({
+			id: `channel-${channel}`,
+			label: `${channelLabel(band, index)} (${channel})`,
+			startMHz: channel - CHANNEL_SPAN_MHZ / 2,
+			stopMHz: channel + CHANNEL_SPAN_MHZ / 2,
+		}))
+		.sort((a, b) => a.startMHz - b.startMHz);
 }
 
 const binMHz = (axis: SweepAxis) => axis.binWidthHz / 1e6;

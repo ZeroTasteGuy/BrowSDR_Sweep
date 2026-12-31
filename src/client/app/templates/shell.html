@@ -103,6 +103,10 @@
 							<UiSelect :model-value="sweepPresetId()" @update:model-value="applySweepPreset($event)" title="Common FPV and control-link bands. DJI and Walksnail sit inside the 5.8 GHz presets.">
 								<option value="" disabled>Custom range</option>
 								<option v-for="preset in sweepPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
+								<optgroup :label="channelSet() ? 'Channels · ' + channelSet()?.name : 'Channels'">
+									<option v-if="!channelSet()" value="none" disabled>Pick a set under Channels</option>
+									<option v-for="preset in channelPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
+								</optgroup>
 							</UiSelect>
 						</UiFormRow>
 						<UiFormRow label="Start">
@@ -112,6 +116,21 @@
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.stopMHz" step="1" max="7250" title="Sweep stop. Rounded up to whole tuning steps (HackRF 20 MHz, Wi-Fi stick 5 MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
 						</UiFormRow>
 					</template>
+					<UiFormRow label="Preset" v-if="!sweep.enabled">
+						<UiSelect :model-value="liveChannelId()" @update:model-value="applyLiveChannel($event)" :disabled="autoGain.active" title="Show a single channel of the set picked under Channels">
+							<option value="" :disabled="!fastLiveView()">{{ fastLiveView() ? '40 MHz around the centre' : 'Custom centre' }}</option>
+							<optgroup :label="channelSet() ? 'Channels · ' + channelSet()?.name : 'Channels'">
+								<option v-if="!channelSet()" value="none" disabled>Pick a set under Channels</option>
+								<option v-for="preset in channelPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
+							</optgroup>
+						</UiSelect>
+					</UiFormRow>
+					<UiFormRow label="Channels">
+						<UiSelect v-model="sweep.channelBand" title="The channels the Preset menu offers. Sweep mode and the Wi-Fi stick also draw their centres on the spectrum.">
+							<option value="">Off</option>
+							<option v-for="band in fpvBands()" :key="band.id" :value="band.id">{{ band.name }} ({{ band.id }})</option>
+						</UiSelect>
+					</UiFormRow>
 					<template v-if="sweep.enabled || fastLiveView()">
 						<UiFormRow v-if="sweep.zoomHistory.length">
 							<UiButton variant="secondary" style="width: 100%;" @click="previousSweepZoom" title="Go back to the zoom before your last drag-select">Previous zoom</UiButton>
@@ -119,12 +138,6 @@
 						<UiFormRow label="Bin width">
 							<UiSelect v-model.number="sweep.binWidthKHz" title="Frequency resolution. Narrower bins show more detail but make each sweep slower and heavier to draw.">
 								<option v-for="option in sweepBinWidthOptions()" :key="option.value" :value="option.value">{{ option.label }}</option>
-							</UiSelect>
-						</UiFormRow>
-						<UiFormRow label="Channels">
-							<UiSelect v-model="sweep.channelBand" title="Draw the channel centres of an FPV video band on the spectrum">
-								<option value="">Off</option>
-								<option v-for="band in fpvBands()" :key="band.id" :value="band.id">{{ band.name }} ({{ band.id }})</option>
 							</UiSelect>
 						</UiFormRow>
 						<UiFormRow label="Waterfall">

@@ -105,7 +105,7 @@ describe('peak hold', () => {
 });
 
 describe('sweep panel helpers', () => {
-	const app = () => ({ sweep: { startMHz: 5300, stopMHz: 6000, channelBand: 'R' } });
+	const app = () => ({ ...sweepMethods, sweep: { startMHz: 5300, stopMHz: 6000, channelBand: 'R' } });
 
 	it('applies a preset and recognises the current range as one', () => {
 		const receiver = app();
@@ -114,6 +114,19 @@ describe('sweep panel helpers', () => {
 		expect(receiver.sweep).toMatchObject({ startMHz: 860, stopMHz: 940 });
 		receiver.sweep.stopMHz = 960;
 		expect(sweepMethods.sweepPresetId.call(receiver)).toBe('');
+	});
+
+	it('offers each channel of the selected set as a preset, 20 MHz wide', () => {
+		const receiver = app();
+		expect(receiver.channelPresets().map((preset) => preset.label)[4]).toBe('R5 (5806)');
+		receiver.applySweepPreset('channel-5806');
+		expect(receiver.sweep).toMatchObject({ startMHz: 5796, stopMHz: 5816 });
+		expect(receiver.sweepPresetId()).toBe('channel-5806');
+		receiver.sweep.channelBand = 'IMD6C';
+		expect(receiver.sweepPresetId()).toBe('');
+		expect(receiver.channelPresets().map((preset) => preset.label)).toContain('F4 (5800)');
+		receiver.sweep.channelBand = '';
+		expect(receiver.channelPresets()).toEqual([]);
 	});
 
 	it('names the channel of the selected band a peak sits on', () => {

@@ -157,6 +157,10 @@ export interface ReceiverMethods {
 	peakFadeOptions(): Array<{ value: number; label: string }>;
 	sweepPresets(): SweepPreset[];
 	fpvBands(): FpvBand[];
+	channelSet(): FpvBand | undefined;
+	channelPresets(): SweepPreset[];
+	liveChannelId(): string;
+	applyLiveChannel(id: string): Promise<void>;
 	sweepPresetId(): string;
 	applySweepPreset(id: string): void;
 	clearSweepPeaks(): void;
