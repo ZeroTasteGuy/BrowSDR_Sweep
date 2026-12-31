@@ -67,6 +67,8 @@ export interface SdrDevice {
 	onSweepRate?: ((sweepsPerSecond: number) => void) | null;
 	/** Messages for the user from the device; `lost` when the connection is gone. */
 	onNotice?: ((message: string, lost: boolean) => void) | null;
+	/** Called with false when a running reception delivers nothing any more, and with true when it does again. */
+	onReceiving?: ((receiving: boolean) => void) | null;
 }
 
 export interface RxStreamStats {

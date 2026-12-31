@@ -157,10 +157,10 @@ export class Backend {
 		this.wasm = await init();
 	}
 
-	async open(opts?: DeviceOpenOpts | 'mock' | 'birria'): Promise<boolean> {
+	async open(opts?: DeviceOpenOpts | 'mock' | 'birria', bridgeUrl?: string): Promise<boolean> {
 		if (this.device) throw new Error('A device is already connected to this receiver');
 		if (opts === 'birria') {
-			const device = new BirriaBridgeDevice();
+			const device = new BirriaBridgeDevice(bridgeUrl);
 			await device.open();
 			this.device = device;
 			return true;
@@ -289,6 +289,10 @@ export class Backend {
 	setNoticeCallback(callback: (message: string, lost: boolean) => void): void {
 		// Wrapped, because the build turns `onNotice?.()` into `onNotice.call()`, which a Comlink proxy would send to the page.
 		if (this.device) this.device.onNotice = (message, lost) => void callback(message, lost);
+	}
+
+	setReceivingCallback(callback: (receiving: boolean) => void): void {
+		if (this.device) this.device.onReceiving = (receiving) => void callback(receiving);
 	}
 
 	getDspStats() {

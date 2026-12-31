@@ -125,6 +125,7 @@ export const sweepMethods = {
 	},
 	/** Normal mode on the stick doesn't sweep; it delivers waterfall lines. */
 	sweepRateText(this: AppInstance) {
+		if (this.receptionStalled) return 'no data';
 		return `${this.sweep.rate.toFixed(this.sweep.rate < 100 ? 1 : 0)} ${this.sweep.enabled ? 'sweeps/s' : 'lines/s'}`;
 	},
 	/** Bin width choices for the dropdown, in kHz. */

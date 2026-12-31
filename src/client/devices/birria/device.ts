@@ -5,8 +5,12 @@ import type { BridgeMessage } from './types';
 /** Where the BirriaSDR bridge listens by default. */
 export const BIRRIA_BRIDGE_URL = 'ws://127.0.0.1:8075';
 
+/** No data for this long counts as stopped. The first data may take longer, because the bridge can calibrate first. */
+const STALL_MS = 2000;
+const FIRST_DATA_MS = 5000;
+
 /**
- * The bridge to connect to: `?bridge=ws://host:port` if given; the page's own server when the
+ * The bridge to connect to, for the page to pass on, because the worker doesn't see the page's address: `?bridge=ws://host:port` if given; the page's own server when the
  * bridge serves this page (plain http on this computer); otherwise the default port.
  */
 export function birriaBridgeUrl(): string {
@@ -39,14 +43,20 @@ export class BirriaBridgeDevice implements SdrDevice {
 
 	onSweepRate: ((sweepsPerSecond: number) => void) | null = null;
 	onNotice: ((message: string, lost: boolean) => void) | null = null;
+	onReceiving: ((receiving: boolean) => void) | null = null;
 
 	private ws: WebSocket | null = null;
 	private level: RxLevel | null = null;
 	private gains = { lna: 1, lpf: 4, digital: 0 };
 	private onData: ((data: ArrayBufferView) => void) | null = null;
+	private receiving = true;
+	private lastData = 0;
+	private stallTimer: ReturnType<typeof setInterval> | undefined;
+
+	constructor(private readonly url = BIRRIA_BRIDGE_URL) {}
 
 	async open(_device?: USBDevice): Promise<void> {
-		const ws = new WebSocket(birriaBridgeUrl());
+		const ws = new WebSocket(this.url);
 		ws.binaryType = 'arraybuffer';
 		await new Promise<void>((resolve, reject) => {
 			ws.onopen = () => resolve();
@@ -59,7 +69,11 @@ export class BirriaBridgeDevice implements SdrDevice {
 				if (msg.type === 'error') this.onNotice?.(`Wi-Fi stick: ${msg.message ?? 'unknown error'}`, false);
 				else if (msg.type === 'level') this.level = receiverLevel(msg, Date.now());
 				else if (msg.type === 'rate' && Number.isFinite(msg.sweepsPerSecond)) this.onSweepRate?.(Number(msg.sweepsPerSecond));
-			} else this.onData?.(new Int8Array(event.data));
+			} else if (this.onData) {
+				this.lastData = Date.now();
+				this.setReceiving(true);
+				this.onData(new Int8Array(event.data));
+			}
 		};
 		ws.onclose = () => {
 			// close() clears this.ws first, so only a bridge that went away gets here with it set.
@@ -71,6 +85,23 @@ export class BirriaBridgeDevice implements SdrDevice {
 			);
 		};
 		this.ws = ws;
+	}
+
+	/** Notice when the data stops while the bridge stays connected, for example when it lost the stick, and when it comes back. */
+	private watchData() {
+		clearInterval(this.stallTimer);
+		this.setReceiving(true);
+		this.lastData = Date.now() + FIRST_DATA_MS - STALL_MS;
+		this.stallTimer = setInterval(() => {
+			if (Date.now() - this.lastData > STALL_MS) this.setReceiving(false);
+		}, 500);
+	}
+
+	private setReceiving(receiving: boolean) {
+		if (receiving === this.receiving) return;
+		this.receiving = receiving;
+		if (!receiving) this.level = null;
+		this.onReceiving?.(receiving);
 	}
 
 	/** How far the raw samples fill the stick's range. Older bridges don't report it. */
@@ -87,12 +118,13 @@ export class BirriaBridgeDevice implements SdrDevice {
 	close(): Promise<void> {
 		const { ws } = this;
 		this.ws = null;
+		clearInterval(this.stallTimer);
 		ws?.close();
 		return Promise.resolve();
 	}
 
 	getInfo(): Promise<SdrDeviceInfo> {
-		return Promise.resolve({ name: 'BirriaSDR Wi-Fi stick (bridge)', protocol: birriaBridgeUrl() });
+		return Promise.resolve({ name: 'BirriaSDR Wi-Fi stick (bridge)', protocol: this.url });
 	}
 
 	/** Fixed at 40 MS/s. */
@@ -123,6 +155,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	startRx(callback: (data: ArrayBufferView) => void): Promise<void> {
 		this.liveScale = 0;
 		this.onData = (data) => callback(this.toInt8(new Int16Array(data.buffer, data.byteOffset, data.byteLength >> 1)));
+		this.watchData();
 		return this.send({ cmd: 'rx' });
 	}
 
@@ -142,6 +175,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	/** The bridge FFTs each step itself at the plan's bin width; see BirriaSweepAssembler. */
 	startSweep(range: { startMHz: number; stopMHz: number; fftSize?: number }, callback: (data: ArrayBufferView) => void): Promise<void> {
 		this.onData = callback;
+		this.watchData();
 		return this.send({ cmd: 'sweep', startMHz: range.startMHz, stopMHz: range.stopMHz, fftSize: range.fftSize ?? 1024 });
 	}
 
@@ -149,6 +183,8 @@ export class BirriaBridgeDevice implements SdrDevice {
 		this.level = null;
 		this.onData = null;
 		this.onSweepRate = null;
+		clearInterval(this.stallTimer);
+		this.setReceiving(true);
 		return this.ws ? this.send({ cmd: 'stop' }) : Promise.resolve();
 	}
 }

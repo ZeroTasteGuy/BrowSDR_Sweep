@@ -2,6 +2,7 @@ import { markRaw } from 'vue';
 import { restoreDeviceGains } from './gain-settings';
 import type { PairedSdr } from './types';
 import { errorMessage, errorName } from '@/platform/errors';
+import { birriaBridgeUrl } from '@/devices/birria/device';
 import { birriaCanTune } from '@/devices/birria/sweep';
 import type { AppInstance } from '@/app/core/receiver.types';
 import * as Comlink from 'comlink';
@@ -134,10 +135,16 @@ export const connectionMethods = {
 		this.connectProblem = '';
 		this.showMsg(`Connecting ${label}...`);
 		try {
-			const ok = await this.backend.open(kind);
+			const ok = await this.backend.open(kind, kind === 'birria' ? birriaBridgeUrl() : undefined);
 			if (ok) {
 				this.connected = true;
 				await this.backend.setNoticeCallback(Comlink.proxy((message: string, lost: boolean) => this.onDeviceNotice(message, lost)));
+				this.receptionStalled = false;
+				await this.backend.setReceivingCallback(
+					Comlink.proxy((receiving: boolean) => {
+						this.receptionStalled = !receiving;
+					}),
+				);
 				const info = await this.backend.info();
 				this.info.boardName = info.name;
 				this.info.device = info;

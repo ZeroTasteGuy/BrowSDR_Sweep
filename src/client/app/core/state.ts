@@ -29,6 +29,8 @@ export function createAppData() {
 		usbCapabilityIssue: null as CapabilityIssue | null,
 		connected: false,
 		running: false,
+		/** Reception is on, but the device delivers nothing, for example because the bridge lost the stick. */
+		receptionStalled: false,
 		showVfos: SHOW_VFOS,
 		isOnline: navigator.onLine,
 		remoteMode: 'none' as 'none' | 'host' | 'client',

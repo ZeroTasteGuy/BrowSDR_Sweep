@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BirriaBridgeDevice } from '@/devices/birria/device';
+import { BirriaBridgeDevice, birriaBridgeUrl } from '@/devices/birria/device';
 import { BirriaSweepAssembler, birriaLiveRange, birriaRangeNote, planDeviceSweep } from '@/devices/birria/sweep';
 import { STICK_PRESETS } from '@/display/fpv';
 import { normalizedSweepRange, sweepMethods } from '@/app/radio/sweep';
@@ -104,6 +104,39 @@ describe('BirriaSDR bridge messages', () => {
 		expect(device.onSweepRate).toHaveBeenCalledWith(65.2);
 		socket.onclose();
 		expect(device.onNotice).toHaveBeenLastCalledWith(expect.stringContaining('Lost the connection'), true);
+	});
+
+	it('notices when the data stops and when it comes back', async () => {
+		vi.useFakeTimers();
+		try {
+			const { device, socket } = await connected();
+			device.onReceiving = vi.fn();
+			const data = { data: new ArrayBuffer(12) };
+			await device.startSweep({ startMHz: 5780, stopMHz: 5820 }, () => {});
+			vi.advanceTimersByTime(4000);
+			socket.onmessage(data);
+			vi.advanceTimersByTime(1500);
+			expect(device.onReceiving).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1500);
+			expect(device.onReceiving.mock.calls).toEqual([[false]]);
+			socket.onmessage(data);
+			expect(device.onReceiving.mock.calls).toEqual([[false], [true]]);
+			await device.stopRx();
+			vi.advanceTimersByTime(60_000);
+			expect(device.onReceiving).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('takes the bridge from the page address', () => {
+		vi.stubGlobal('location', {
+			search: '?bridge=ws://192.168.1.20:8075',
+			protocol: 'http:',
+			hostname: '127.0.0.1',
+			host: '127.0.0.1:8090',
+		});
+		expect(birriaBridgeUrl()).toBe('ws://192.168.1.20:8075');
 	});
 
 	it('says nothing when the page itself disconnects', async () => {

@@ -19,12 +19,19 @@ export default defineComponent({
 			else list.push({ id: 'device', text: r.info.boardName || 'SDR', tone: 'good', title: 'Connected device' });
 			if (r.connected) {
 				list.push(
-					r.running
-						? { id: 'state', text: 'receiving', tone: 'good', title: 'Reception is running' }
-						: { id: 'state', text: 'stopped', tone: '', title: 'Press play to start reception' },
+					r.running && r.receptionStalled
+						? {
+								id: 'state',
+								text: 'no data',
+								tone: 'bad',
+								title: 'The device has stopped sending. The picture goes on by itself once data arrives again.',
+							}
+						: r.running
+							? { id: 'state', text: 'receiving', tone: 'good', title: 'Reception is running' }
+							: { id: 'state', text: 'stopped', tone: '', title: 'Press play to start reception' },
 				);
 			}
-			if (r.sweep.active && r.running)
+			if (r.sweep.active && r.running && !r.receptionStalled)
 				list.push({
 					id: 'sweep',
 					text: r.sweepRateText(),
