@@ -1,4 +1,36 @@
-import type { SweepPlan } from '@/devices/hackrf/types';
+import { planSweep, SWEEP_TUNE_STEP_HZ } from '@/devices/hackrf/sweep';
+import type { SweepPlan, SweepRequest } from '@/devices/hackrf/types';
+
+/** The bridge cuts its tunings to the requested range, so the stick isn't tied to whole 20 MHz steps. */
+export const BIRRIA_SWEEP_STEP_HZ = 5_000_000;
+/** What the MT7921AU can tune to, in MHz. */
+const BIRRIA_RANGES_MHZ = [
+	[2156, 2610],
+	[4000, 8000],
+];
+
+export function birriaCanTune(startMHz: number, stopMHz = startMHz): boolean {
+	return BIRRIA_RANGES_MHZ.some(([low, high]) => startMHz >= low && stopMHz <= high);
+}
+
+/** What a range is rounded to on this device. Unknown devices get the finer step, so a saved range survives a reload. */
+export function sweepStepHz(deviceType: string | undefined): number {
+	return deviceType === 'hackrf' ? SWEEP_TUNE_STEP_HZ : BIRRIA_SWEEP_STEP_HZ;
+}
+
+export function planDeviceSweep(deviceType: string | undefined, request: SweepRequest): SweepPlan {
+	const plan = planSweep(request, sweepStepHz(deviceType));
+	if (deviceType !== 'birria') return plan;
+	const band = BIRRIA_RANGES_MHZ.find(([low, high]) => plan.startMHz >= low && Math.ceil(request.stopMHz) <= high);
+	if (!band) throw new Error('The Wi-Fi stick receives 2156–2610 MHz and 4000–7250 MHz. Pick a range inside one of these.');
+	const stepMHz = BIRRIA_SWEEP_STEP_HZ / 1e6;
+	if (plan.stopMHz > band[1] && plan.stopMHz - plan.startMHz > stepMHz) {
+		// Rounding up went past what the stick receives: leave out the last, partial step.
+		plan.stopMHz -= stepMHz;
+		plan.binCount -= (stepMHz * 1e6) / plan.binWidthHz;
+	}
+	return plan;
+}
 
 /**
  * Stitches the BirriaSDR bridge's sweep steps into one line over the plan's range. Each message is
@@ -35,8 +67,10 @@ export class BirriaSweepAssembler {
 			this.started = true;
 		}
 		this.lastHz = firstHz;
-		const count = (data.byteLength - 8) / 4;
-		const bins = new Float32Array(data.buffer.slice(data.byteOffset + 8, data.byteOffset + 8 + count * 4));
+		const count = Math.floor((data.byteLength - 8) / 4);
+		const offset = data.byteOffset + 8;
+		const bins =
+			offset % 4 === 0 ? new Float32Array(data.buffer, offset, count) : new Float32Array(data.buffer.slice(offset, offset + count * 4));
 		const position = Math.round((firstHz - this.startHz) / this.plan.binWidthHz);
 		const skip = Math.max(0, -position);
 		const n = Math.min(bins.length, this.line.length - position) - skip;

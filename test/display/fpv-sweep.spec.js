@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageSweep, channelLabel, findPeaks, FPV_BANDS, noiseFloor, SWEEP_PRESETS } from '@/display/fpv';
+import { averagePower, channelLabel, findPeaks, FPV_BANDS, noiseFloor, powerToDb, reduceBins, SWEEP_PRESETS } from '@/display/fpv';
 import { planSweep } from '@/devices/hackrf/sweep';
 import { drawSweepOverlays, maxHold } from '@/app/display/sweep-overlay';
 import { sweepMethods } from '@/app/radio/sweep';
@@ -62,11 +62,33 @@ describe('sweep peaks', () => {
 	});
 
 	it('averages sweeps in linear power', () => {
-		const first = averageSweep(undefined, new Float32Array([-90, -90]));
-		const next = averageSweep(first, new Float32Array([-90, -80]), 0.5);
+		const first = averagePower(undefined, new Float32Array([-90, -90]));
+		const next = averagePower(first, new Float32Array([-90, -80]), 0.5);
 		expect(next).toBe(first);
-		expect(next[0]).toBeCloseTo(-90);
-		expect(next[1]).toBeCloseTo(10 * Math.log10((1e-9 + 1e-8) / 2));
+		const db = powerToDb(next);
+		expect(db[0]).toBeCloseTo(-90);
+		expect(db[1]).toBeCloseTo(10 * Math.log10((1e-9 + 1e-8) / 2));
+	});
+
+	it('reports a flat 17 MHz wide video signal once, at its centre', () => {
+		const { axis, data } = line(5640, 320, [[5700, -60]]);
+		for (let i = 0; i <= 170; i++) data[(5800 - 8.5 - 5640) * 10 + i] = -50 + Math.sin(i * 7) * 2;
+		const peaks = findPeaks(data, axis, 5, 4, 10, 20);
+		expect(peaks).toHaveLength(2);
+		expect(Math.abs(peaks[0].freqMHz - 5800)).toBeLessThan(0.5);
+		expect(peaks[1].freqMHz).toBeCloseTo(5700);
+	});
+
+	it('keeps two carriers 6 MHz apart as two peaks at their own frequencies', () => {
+		const { axis, data } = line(5640, 320, [
+			[5800, -50],
+			[5806, -52],
+		]);
+		expect(findPeaks(data, axis, 5, 4, 10, 20).map((peak) => Math.round(peak.freqMHz * 10) / 10)).toEqual([5800, 5806]);
+	});
+
+	it('keeps the peak of every group of bins', () => {
+		expect([...reduceBins(new Float32Array([-90, -40, -80, -70, -60]), 2)]).toEqual([-40, -70, -60]);
 	});
 });
 

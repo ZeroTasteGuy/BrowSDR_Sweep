@@ -26,7 +26,7 @@ export default defineComponent({
 			}
 			if (r.sweep.active && r.running)
 				list.push({ id: 'sweep', text: r.sweep.rate.toFixed(1) + ' sweeps/s', tone: 'good', title: 'Sweep speed' });
-			if (r.autoGain.enabled && r.connected) {
+			if (r.autoGain.enabled && r.connected && r.autoGainSupported()) {
 				const overload = r.autoGain.overload;
 				list.push({
 					id: 'gain',

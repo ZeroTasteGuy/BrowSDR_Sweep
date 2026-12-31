@@ -153,6 +153,7 @@ function savedSweepSettings(sweep: AppInstance['sweep'] | undefined) {
 			peakFadeDbPerSecond: sweep.peakFadeDbPerSecond,
 			peakMarkers: sweep.peakMarkers,
 			channelBand: sweep.channelBand,
+			waterfallSpeed: sweep.waterfallSpeed,
 		}
 	);
 }
@@ -167,8 +168,9 @@ function restoreSweepSettings(this: AppInstance, saved: unknown) {
 	if (fields.channelBand && !FPV_BANDS.some((band) => band.id === fields.channelBand)) fields.channelBand = this.sweep.channelBand;
 	if (!PEAK_FADE_OPTIONS.some((option) => option.value === fields.peakFadeDbPerSecond))
 		fields.peakFadeDbPerSecond = this.sweep.peakFadeDbPerSecond;
+	if (fields.waterfallSpeed !== 'slow') fields.waterfallSpeed = 'every';
 	const { defaultsVersion: _version, ...restored } = fields;
-	Object.assign(this.sweep, restored, normalizedSweepRange(restored));
+	Object.assign(this.sweep, restored, normalizedSweepRange(restored, undefined));
 }
 
 function restoreAutoGainSettings(this: AppInstance, setting: Record<string, unknown>) {

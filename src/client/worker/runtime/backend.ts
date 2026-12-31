@@ -1,5 +1,6 @@
 import type {
 	SamplesCallback,
+	SweepRowsCallback,
 	AudioCallback,
 	WhisperCallback,
 	PocsagCallback,
@@ -279,10 +280,14 @@ export class Backend {
 
 	startSweepStream(
 		opts: SweepStreamOpts,
-		spectrumCallback: SamplesCallback,
+		rowsCallback: SweepRowsCallback,
 		rateCallback: (sweepsPerSecond: number) => void,
 	): Promise<SweepPlan> {
-		return startSweepStream(this, opts, spectrumCallback, rateCallback);
+		return startSweepStream(this, opts, rowsCallback, rateCallback);
+	}
+
+	setNoticeCallback(callback: (message: string, lost: boolean) => void): void {
+		if (this.device) this.device.onNotice = callback;
 	}
 
 	getDspStats() {

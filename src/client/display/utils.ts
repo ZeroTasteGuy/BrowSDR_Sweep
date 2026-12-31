@@ -238,6 +238,18 @@ export class WaterfallGL {
 	}
 
 	renderLine(array: Float32Array | number[], rows: number = 1, fraction: number = 0): void {
+		this.uploadLine(array, rows);
+		this.scrollFraction = fraction;
+		this.render();
+	}
+
+	/** Add one row without drawing; call render() after the last one. */
+	appendLine(array: Float32Array | number[]): void {
+		this.uploadLine(array, 1);
+		this.scrollFraction = 0;
+	}
+
+	private uploadLine(array: Float32Array | number[], rows: number) {
 		const gl = this.gl;
 		const data = this.data;
 
@@ -272,9 +284,6 @@ export class WaterfallGL {
 			}
 		}
 		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this._current, this.bandSize, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
-		this.scrollFraction = fraction;
-
-		this.render();
 	}
 }
 

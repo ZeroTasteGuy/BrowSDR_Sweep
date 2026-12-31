@@ -221,11 +221,9 @@ canvas {
 	transform: translateX(-50%);
 	font-family: 'Roboto Mono', monospace;
 }
-.tick:first-child {
-	transform: none;
-}
+.tick:first-child,
 .tick:last-child {
-	transform: translateX(-100%);
+	transform: none;
 }
 
 /* Drag-to-zoom range in sweep mode, over both the spectrum and the waterfall */

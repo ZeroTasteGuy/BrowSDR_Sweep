@@ -77,17 +77,17 @@ describe('sweep settings', () => {
 	});
 
 	it('normalizes a range to what the firmware sweeps, and rejects invalid ones', () => {
-		expect(normalizedSweepRange({ startMHz: 5330.4, stopMHz: 6000, binWidthKHz: 1 })).toEqual({
+		expect(normalizedSweepRange({ startMHz: 5330.4, stopMHz: 6000, binWidthKHz: 1 }, 'hackrf')).toEqual({
 			startMHz: 5330,
 			stopMHz: 6010,
 			binWidthKHz: 4.8828125,
 		});
-		expect(normalizedSweepRange({ startMHz: 5300, stopMHz: 6000, binWidthKHz: 78.125 })).toEqual({
+		expect(normalizedSweepRange({ startMHz: 5300, stopMHz: 6000, binWidthKHz: 78.125 }, 'hackrf')).toEqual({
 			startMHz: 5300,
 			stopMHz: 6000,
 			binWidthKHz: 78.125,
 		});
-		expect(normalizedSweepRange({ startMHz: 6000, stopMHz: 5300, binWidthKHz: 78.125 })).toBeNull();
+		expect(normalizedSweepRange({ startMHz: 6000, stopMHz: 5300, binWidthKHz: 78.125 }, 'hackrf')).toBeNull();
 	});
 });
 

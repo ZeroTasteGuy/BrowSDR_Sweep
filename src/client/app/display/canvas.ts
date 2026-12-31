@@ -3,19 +3,22 @@ import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
+import { keepPeaks } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
 import { updateContrast } from './contrast';
 import { submitDiscovery, drawDiscovery } from '@/app/discovery/bridge';
 import { drawSweepOverlays, trackSweepFrame } from './sweep-overlay';
 import { createSweepSelection } from './sweep-selection';
+import type { SweepPlan } from '@/devices/hackrf/types';
 import type { SweepSelection } from './types';
 
 export const canvasMethods = {
 	initCanvas(this: AppInstance) {
-		const { fftSize } = this.radio;
+		const fftSize = this.sweep.active && this.sweep.plan ? sweepRenderSize(this.sweep.plan.binCount) : this.radio.fftSize;
 		const { waterfall } = this.$refs;
 
 		this._waterfallEngine?.destroy?.();
+		this._waterfallRow = undefined;
 		this.renderSize = Math.min(fftSize, 8192);
 		if (this.display.highResolutionWaterfall) {
 			try {
@@ -64,7 +67,23 @@ export const canvasMethods = {
 			this._zoomRepaint = false;
 		}
 	},
-	drawSpectrum(this: AppInstance, data: Float32Array) {
+	/** Draw a batch of sweep lines on the next frame. Resolves once drawn, which is what lets the next batch through. `plan` drops rows left over from an earlier range. */
+	drawSweepRows(this: AppInstance, rows: Float32Array, count: number, plan: SweepPlan | null) {
+		return new Promise<void>((resolve) => {
+			requestAnimationFrame(() => {
+				try {
+					const bins = rows.length / count;
+					if (!this.running || !this.sweep.active || plan !== this.sweep.plan) return;
+					const lines = Array.from({ length: count }, (_, row) => rows.subarray(row * bins, (row + 1) * bins));
+					this.drawSpectrum(count > 1 ? lines.reduce(keepPeaks, new Float32Array(bins).fill(-Infinity)) : lines[0], lines);
+				} finally {
+					resolve();
+				}
+			});
+		});
+	},
+	/** `lines` are the sweeps behind this frame, oldest first, when the waterfall should show them one by one. */
+	drawSpectrum(this: AppInstance, data: Float32Array, lines?: Float32Array[]) {
 		if (!this._fftCtx) return;
 		if (!this.running && !this._zoomRepaint) return;
 
@@ -92,7 +111,7 @@ export const canvasMethods = {
 		// Re-sample data to exactly renderSize bins for the waterfall texture.
 		// Downsample (max-hold) when input is larger, linear-interpolate when smaller
 		// (e.g. compressed remote frames arrive as 2048 bins but renderSize is 8192).
-		renderWaterfallFrame.call(this, data, now);
+		renderWaterfallFrame.call(this, data, now, lines);
 
 		const ctx = this._fftCtx;
 		const dpr = window.devicePixelRatio || 1;
@@ -248,47 +267,82 @@ function drawVfoHighlights(this: AppInstance, w: number, ctx: CanvasRenderingCon
 	}
 }
 
-function renderWaterfallFrame(this: AppInstance, data: Float32Array<ArrayBufferLike>, now: number) {
-	let wfData = data;
-	if (data.length !== this.renderSize) {
-		wfData = new Float32Array(this.renderSize);
-		const factor = data.length / this.renderSize;
-		if (data.length > this.renderSize) {
-			// Downsample: max-hold over each output bin's source span
-			for (let i = 0; i < this.renderSize; i++) {
-				let maxVal = -1000;
-				const start = Math.floor(i * factor);
-				const end = Math.floor((i + 1) * factor);
-				for (let j = start; j < end; j++) {
-					if (data[j] > maxVal) maxVal = data[j];
-				}
-				wfData[i] = maxVal;
-			}
-		} else {
-			// Upsample: linear interpolation so compressed remote frames fill the texture
-			for (let i = 0; i < this.renderSize; i++) {
-				const srcPos = i * factor;
-				const lo = Math.floor(srcPos);
-				const hi = Math.min(lo + 1, data.length - 1);
-				const t = srcPos - lo;
-				wfData[i] = data[lo] * (1 - t) + data[hi] * t;
-			}
-		}
-	}
+/** Waterfall bins for a sweep: its own bins, or whole groups of them when there are more than a texture row should hold. */
+export function sweepRenderSize(bins: number) {
+	return Math.ceil(bins / Math.ceil(bins / 65536));
+}
 
-	// Waterfall drawing — skip adding a new history row when this is just a zoom repaint
-	if (!this._zoomRepaint) {
-		const step = this._waterfallClock.advance(now);
-		wfData = smoothWaterfallRow(this, wfData);
-		if (this._gainMarkerPending) {
-			this._gainMarkerPending = false;
-			wfData = withGainMarker(wfData === data || wfData === this._waterfallSmoothed ? wfData.slice() : wfData, this.display.maxDB);
+/** Fit a line to exactly renderSize bins: max-hold when it is larger, linear interpolation when smaller. */
+function resampleRow(app: AppInstance, data: Float32Array<ArrayBufferLike>) {
+	const size = app.renderSize;
+	if (data.length === size) return data;
+	const row = app._waterfallRow?.length === size ? app._waterfallRow : (app._waterfallRow = new Float32Array(size));
+	const factor = data.length / size;
+	if (factor > 1) {
+		for (let i = 0; i < size; i++) {
+			let peak = -1000;
+			const end = Math.floor((i + 1) * factor);
+			for (let j = Math.floor(i * factor); j < end; j++) if (data[j] > peak) peak = data[j];
+			row[i] = peak;
 		}
-		this._waterfallEngine.renderLine(wfData, step.rows, step.fraction);
-	} else if (this._waterfallEngine.render) {
-		// For a zoom-only repaint, just redraw the existing texture at the new zoom
-		this._waterfallEngine.render();
+	} else {
+		// Interpolate so compressed remote frames fill the texture
+		for (let i = 0; i < size; i++) {
+			const srcPos = i * factor;
+			const lo = Math.floor(srcPos);
+			const hi = Math.min(lo + 1, data.length - 1);
+			const t = srcPos - lo;
+			row[i] = data[lo] * (1 - t) + data[hi] * t;
+		}
 	}
+	return row;
+}
+
+function renderWaterfallFrame(this: AppInstance, data: Float32Array<ArrayBufferLike>, now: number, lines?: Float32Array[]) {
+	const engine = this._waterfallEngine;
+	if (this._zoomRepaint) {
+		// For a zoom-only repaint, just redraw the existing texture at the new zoom
+		engine.render?.();
+		return;
+	}
+	const prepare = (line: Float32Array<ArrayBufferLike>) => {
+		const row = smoothWaterfallRow(this, resampleRow(this, line));
+		if (!this._gainMarkerPending) return row;
+		this._gainMarkerPending = false;
+		return withGainMarker(row.slice(), this.display.maxDB);
+	};
+	if (lines && sweepsOutpaceClock(this, lines.length, now) && this.sweep.waterfallSpeed === 'every') {
+		for (const line of lines) {
+			if ('appendLine' in engine) engine.appendLine(prepare(line));
+			else engine.renderLine(prepare(line));
+		}
+		engine.render?.();
+		// Restart the clock, so a switch to it doesn't add rows for the time it wasn't used.
+		this._waterfallClock = new WaterfallClock();
+		this._sweepHeld = undefined;
+		return;
+	}
+	const step = this._waterfallClock.advance(now);
+	let row = data;
+	if (lines) {
+		// Several sweeps share a row: keep their peaks until the row is complete.
+		this._sweepHeld = this._sweepHeld?.length === data.length ? keepPeaks(this._sweepHeld, data) : data.slice();
+		row = this._sweepHeld;
+		if (step.rows > 0) this._sweepHeld = undefined;
+	}
+	engine.renderLine(prepare(row), step.rows, step.fraction);
+}
+
+/** Whether sweeps arrive faster than the 20 rows a second of the timed waterfall, so each can have its own row. */
+function sweepsOutpaceClock(app: AppInstance, count: number, now: number) {
+	const elapsed = app._sweepRowsAt === undefined ? 0 : now - app._sweepRowsAt;
+	app._sweepRowsAt = now;
+	if (elapsed > 0) {
+		const measured = (count * 1000) / elapsed;
+		const previous = app._sweepRowsPerSecond ?? measured;
+		app._sweepRowsPerSecond = previous + (measured - previous) * Math.min(1, elapsed / 500);
+	}
+	return (app._sweepRowsPerSecond ?? 0) > 22;
 }
 
 /** Hand the smoothing setting to a renderer that applies it to its whole history, and redraw. */

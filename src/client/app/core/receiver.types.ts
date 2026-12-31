@@ -1,6 +1,7 @@
 import type { AutoGainMode } from '@/radio/types';
 import type { AutoGainPreset } from '@/app/radio/types';
 import type { FpvBand, SweepPreset } from '@/display/types';
+import type { SweepPlan } from '@/devices/hackrf/types';
 import type { UiMenuGroup } from '@/ui/menus/types';
 import type { BleMessage } from '@/worker/decoders/ble/types';
 import type { AisMessage } from '@/worker/decoders/ais/types';
@@ -57,8 +58,13 @@ export interface ReceiverInternals {
 	_lastSpectrumData?: Float32Array;
 	_sweepPeak?: Float32Array;
 	_sweepAverage?: Float32Array;
+	_sweepAveragedAt?: number;
 	_sweepAnalysedAt?: number;
 	_sweepFrameAt?: number;
+	/** Peaks since the last waterfall row, when several sweeps share one. */
+	_sweepHeld?: Float32Array;
+	_sweepRowsPerSecond?: number;
+	_sweepRowsAt?: number;
 	/** The range being dragged out on the spectrum in sweep mode, in display MHz. */
 	_sweepSelection?: { fromMHz: number; toMHz: number };
 	_zoomRepaint?: boolean;
@@ -94,6 +100,8 @@ export interface ReceiverInternals {
 	_gainMarkerPending?: boolean;
 	/** Running average behind waterfall smoothing. */
 	_waterfallSmoothed?: Float32Array;
+	/** Reused for lines that need resampling to renderSize. */
+	_waterfallRow?: Float32Array<ArrayBuffer>;
 	_hostRunning?: boolean;
 	_resumeAfterHostPause?: boolean;
 	_pendingImportFile: File | null;
@@ -153,7 +161,9 @@ export interface ReceiverMethods {
 	peakChannel(freqMHz: number): string;
 	initCanvas(): void;
 	resizeFftCanvas(): void;
-	drawSpectrum(data: Float32Array): void;
+	drawSpectrum(data: Float32Array, lines?: Float32Array[]): void;
+	drawSweepRows(rows: Float32Array, count: number, plan: SweepPlan | null): Promise<void>;
+	onDeviceNotice(message: string, lost: boolean): void;
 	playAudio(samples: Float32Array | Record<number, number>, channels?: 1 | 2): void;
 	_scheduleAudioChunk(floats: Float32Array, channels?: 1 | 2): void;
 	_prepareAudioWorklet(): Promise<void>;

@@ -112,7 +112,7 @@
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
 						</UiFormRow>
 						<UiFormRow label="Stop">
-							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.stopMHz" step="1" max="7250" title="Sweep stop. Rounded up to a whole number of 20 MHz steps. Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
+							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.stopMHz" step="1" max="7250" title="Sweep stop. Rounded up to whole tuning steps (HackRF 20 MHz, Wi-Fi stick 5 MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
 						</UiFormRow>
 						<UiFormRow label="Bin width">
 							<UiSelect v-model.number="sweep.binWidthKHz" title="Frequency resolution. Narrower bins show more detail but make each sweep slower and heavier to draw.">
@@ -123,6 +123,12 @@
 							<UiSelect v-model="sweep.channelBand" title="Draw the channel centres of an FPV video band on the spectrum">
 								<option value="">Off</option>
 								<option v-for="band in fpvBands()" :key="band.id" :value="band.id">{{ band.name }} ({{ band.id }})</option>
+							</UiSelect>
+						</UiFormRow>
+						<UiFormRow label="Waterfall">
+							<UiSelect v-model="sweep.waterfallSpeed" title="Every sweep draws one line per sweep, so short bursts and single packets show up. Slow draws 20 lines a second for a longer look back, and still keeps the peaks.">
+								<option value="every">Every sweep</option>
+								<option value="slow">Slow (20 lines/s)</option>
 							</UiSelect>
 						</UiFormRow>
 						<UiFormRow>
@@ -143,7 +149,7 @@
 						<p v-if="sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}</p>
 						<p v-if="sweep.plan" class="sweep-note" role="status">{{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }} MHz &middot; {{ (sweep.plan.binWidthHz / 1000).toFixed(2) }} kHz bins<template v-if="running"> &middot; {{ sweep.rate.toFixed(1) }} sweeps/s</template></p>
 						<p class="sweep-note">Drag across the spectrum to zoom in on that part. The sweep range stays the same.</p>
-						<p class="sweep-note">Gain uses the LNA, VGA and Amp controls below. Levels are relative, not calibrated.</p>
+						<p class="sweep-note">Gain uses the {{ deviceCapabilities?.deviceType === 'birria' ? 'LNA, Filter and Digital' : 'LNA, VGA and Amp' }} controls below. Levels are relative, not calibrated.</p>
 					</template>
 				</UiPanel>
 

@@ -1,27 +1,29 @@
 import * as Comlink from 'comlink';
 import { FFT } from '@/worker/runtime/wasm-init';
 import type { Backend } from '@/worker/runtime/backend';
-import type { SamplesCallback } from '@/worker/runtime/callbacks.types';
-import { planSweep, SweepAssembler, sweepWindow } from '@/devices/hackrf/sweep';
+import type { SweepRowsCallback } from '@/worker/runtime/callbacks.types';
+import { SweepAssembler, sweepWindow } from '@/devices/hackrf/sweep';
 import type { SweepPlan } from '@/devices/hackrf/types';
-import { BirriaSweepAssembler } from '@/devices/birria/sweep';
+import { BirriaSweepAssembler, planDeviceSweep } from '@/devices/birria/sweep';
+import { SweepRowBatcher } from '@/display/sweep-rows';
 import type { SweepStreamOpts } from './types';
 import { configureReceiveGains } from './usb-diagnostic';
 
 /**
  * Firmware sweep: the HackRF retunes itself; each USB block is FFT'd with the existing WASM FFT
- * and stitched into one line covering the whole range, emitted once per completed sweep.
+ * and stitched into one line covering the whole range. Every completed sweep reaches the page, several per message when they
+ * come faster than it draws.
  */
 export async function startSweepStream(
 	backend: Backend,
 	opts: SweepStreamOpts,
-	spectrumCallback: SamplesCallback,
+	rowsCallback: SweepRowsCallback,
 	rateCallback: (sweepsPerSecond: number) => void,
 ): Promise<SweepPlan> {
 	const { device } = backend;
 	if (!device) throw new Error('No device connected');
 	if (!device.startSweep) throw new Error('This device does not support sweep mode');
-	const plan = planSweep(opts);
+	const plan = planDeviceSweep(device.deviceType, opts);
 	const generation = ++backend._streamGeneration;
 	backend._tuningOffsetHz = 0;
 
@@ -31,30 +33,27 @@ export async function startSweepStream(
 	const fft = birria ? null : new FFT(plan.fftSize, sweepWindow(plan.fftSize));
 	backend._disposeSpectrum = () => fft?.free();
 
-	let lastEmit = 0;
 	let rateStart = performance.now();
 	let rateSweeps = 0;
-	// The bridge can deliver hundreds of sweeps a second for a narrow range, more than the display
-	// draws. Keep each bin's peak over the sweeps between two drawn frames, so a short burst
-	// still reaches the waterfall instead of being dropped with the frames that aren't drawn.
-	let held: Float32Array | null = null;
+	let deviceCounts = false;
+	device.onSweepRate = (sweepsPerSecond) => {
+		deviceCounts = true;
+		if (backend._streamGeneration === generation) rateCallback(sweepsPerSecond);
+	};
+	const batcher = new SweepRowBatcher(
+		plan.binCount,
+		(rows, count) => rowsCallback(Comlink.transfer(rows, [rows.buffer]), count),
+		() => backend._spectrumFps,
+	);
 	const onSweep = (line: Float32Array) => {
 		const now = performance.now();
 		rateSweeps++;
 		if (now - rateStart >= 1000) {
-			rateCallback((rateSweeps * 1000) / (now - rateStart));
+			if (!deviceCounts) rateCallback((rateSweeps * 1000) / (now - rateStart));
 			rateStart = now;
 			rateSweeps = 0;
 		}
-		if (birria) {
-			if (!held || held.length !== line.length) held = line.slice();
-			else for (let i = 0; i < line.length; i++) if (line[i] > held[i]) held[i] = line[i];
-		}
-		if (now - lastEmit < 1000 / backend._spectrumFps) return;
-		lastEmit = now;
-		const copy = held ?? line.slice();
-		held = null;
-		spectrumCallback(Comlink.transfer(copy, [copy.buffer]));
+		batcher.push(line, now);
 	};
 	const assembler = fft ? new SweepAssembler(plan, fft, onSweep) : new BirriaSweepAssembler(plan, onSweep);
 

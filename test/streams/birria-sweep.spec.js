@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BirriaBridgeDevice } from '@/devices/birria/device';
+import { BirriaSweepAssembler, planDeviceSweep } from '@/devices/birria/sweep';
+import { normalizedSweepRange, sweepMethods } from '@/app/radio/sweep';
+
+const request = (startMHz, stopMHz) => ({ startMHz, stopMHz, binWidthHz: 78_125 });
+
+describe('Wi-Fi stick sweep planning', () => {
+	it('sweeps the whole range and a single channel exactly as entered', () => {
+		expect(planDeviceSweep('birria', request(5080, 6185))).toMatchObject({ stopMHz: 6185, binCount: 1105 / 0.078125 });
+		expect(planDeviceSweep('birria', request(5785, 5815))).toMatchObject({ stopMHz: 5815, binCount: 384 });
+		expect(planDeviceSweep('hackrf', request(5080, 6185)).stopMHz).toBe(6200);
+	});
+
+	it('covers its 2.4 GHz range without rounding past the end', () => {
+		expect(planDeviceSweep('birria', request(2156, 2610))).toMatchObject({ startMHz: 2156, stopMHz: 2606, binCount: 450 / 0.078125 });
+	});
+
+	it('refuses ranges the stick cannot tune to, but only for the stick', () => {
+		expect(() => planDeviceSweep('birria', request(860, 940))).toThrow(/2156/);
+		expect(() => planDeviceSweep('birria', request(2600, 4100))).toThrow(/2156/);
+		expect(planDeviceSweep('hackrf', request(860, 940)).binCount).toBe(1024);
+	});
+
+	it('keeps a saved range as it was while no device is connected', () => {
+		expect(normalizedSweepRange({ startMHz: 5080, stopMHz: 6185, binWidthKHz: 78.125 }, undefined).stopMHz).toBe(6185);
+	});
+
+	it('offers presets the connected device can sweep', () => {
+		const ids = (deviceType) => sweepMethods.sweepPresets.call({ deviceCapabilities: { deviceType } }).map((preset) => preset.id);
+		expect(ids('birria')).toEqual(['stick-full', 'stick-packets', 'fpv-5g8', 'wide-5g8', '2g4']);
+		expect(ids('hackrf')).toEqual(['fpv-5g8', 'wide-5g8', '2g4', 'sub-ghz']);
+	});
+});
+
+describe('Wi-Fi stick sweep stitching', () => {
+	it('places steps by frequency and gives one line per sweep, whatever the alignment', () => {
+		const plan = planDeviceSweep('birria', { startMHz: 5780, stopMHz: 5790, binWidthHz: 1_250_000 });
+		const lines = [];
+		const assembler = new BirriaSweepAssembler(plan, (line) => lines.push([...line]));
+		const step = (mhz, db, pad) => {
+			const bytes = new Uint8Array(pad + 8 + 16);
+			const view = new DataView(bytes.buffer, pad);
+			view.setUint32(0, (mhz * 1e6) % 2 ** 32, true);
+			view.setUint32(4, Math.floor((mhz * 1e6) / 2 ** 32), true);
+			for (let i = 0; i < 4; i++) view.setFloat32(8 + i * 4, db, true);
+			return bytes.subarray(pad);
+		};
+		assembler.push(step(5780, -50, 0));
+		assembler.push(step(5785, -60, 1));
+		assembler.push(step(5780, -70, 0));
+		expect(lines).toEqual([[-50, -50, -50, -50, -60, -60, -60, -60]]);
+	});
+});
+
+describe('BirriaSDR bridge messages', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	async function connected() {
+		let socket;
+		vi.stubGlobal('location', { search: '', protocol: 'https:', hostname: 'example.org' });
+		vi.stubGlobal(
+			'WebSocket',
+			class {
+				constructor() {
+					socket = this;
+					queueMicrotask(() => this.onopen());
+				}
+				send() {}
+				close() {
+					this.onclose();
+				}
+			},
+		);
+		const device = new BirriaBridgeDevice();
+		await device.open();
+		device.onNotice = vi.fn();
+		return { device, socket };
+	}
+
+	it('passes on errors, the real sweep rate and a lost connection', async () => {
+		const { device, socket } = await connected();
+		device.onSweepRate = vi.fn();
+		socket.onmessage({ data: '{"type":"error","message":"no stick"}' });
+		expect(device.onNotice).toHaveBeenCalledWith('Wi-Fi stick: no stick', false);
+		socket.onmessage({ data: '{"type":"rate","sweepsPerSecond":65.2}' });
+		expect(device.onSweepRate).toHaveBeenCalledWith(65.2);
+		socket.onclose();
+		expect(device.onNotice).toHaveBeenLastCalledWith(expect.stringContaining('Lost the connection'), true);
+	});
+
+	it('says nothing when the page itself disconnects', async () => {
+		const { device } = await connected();
+		await device.close();
+		expect(device.onNotice).not.toHaveBeenCalled();
+	});
+});

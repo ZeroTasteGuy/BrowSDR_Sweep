@@ -139,6 +139,8 @@ function createSweepState() {
 		peakMarkers: true,
 		/** FPV band whose channel centres are drawn; '' for none. */
 		channelBand: 'IMD6C',
+		/** 'every': one waterfall line per sweep. 'slow': 20 lines a second, each the peak of its sweeps. */
+		waterfallSpeed: 'every' as 'every' | 'slow',
 		rate: 0,
 		plan: null as SweepPlan | null,
 		peaks: [] as SweepPeak[],

@@ -13,7 +13,7 @@ export interface SweepRequest {
 }
 
 export interface SweepPlan {
-	/** Whole MHz; stopMHz is rounded up to a whole number of 20 MHz tuning steps from startMHz. */
+	/** Whole MHz; stopMHz is rounded up to a whole number of steps (HackRF 20 MHz, Wi-Fi stick 5 MHz) from startMHz. */
 	startMHz: number;
 	stopMHz: number;
 	fftSize: number;

@@ -1,10 +1,19 @@
 import type { AppInstance } from '@/app/core/receiver.types';
-import { averageSweep, channelLabel, findPeaks, FPV_BANDS } from '@/display/fpv';
+import { averagePower, channelLabel, findPeaks, FPV_BANDS, powerToDb, reduceBins } from '@/display/fpv';
 import type { ContrastRange } from '@/display/contrast.types';
+import type { SweepPlan } from '@/devices/hackrf/types';
 
 /** Peaks are recomputed at this rate; the overlay itself redraws every frame. */
 const ANALYSIS_INTERVAL_MS = 500;
 const PEAK_COUNT = 5;
+/** The average behind the peak list: how often it takes a line, how slowly it moves, and its largest size. */
+const AVERAGE_INTERVAL_MS = 40;
+const AVERAGE_TIME_MS = 250;
+const ANALYSIS_BINS = 16384;
+/** FPV video signals are up to 20 MHz wide, on channels up to as close as 19 MHz. */
+const VIDEO_BAND_MHZ = 5000;
+const VIDEO_WIDTH_MHZ = 20;
+const VIDEO_SEPARATION_MHZ = { min: 4, max: 13 };
 const CHANNEL_COLOR = 'rgba(255, 170, 60, 0.75)';
 
 /** Per-frame sweep bookkeeping: max-hold, the cross-sweep average and, twice a second, the strongest peaks. */
@@ -13,12 +22,24 @@ export function trackSweepFrame(app: AppInstance, data: Float32Array) {
 	const fadeDb = app._sweepFrameAt ? ((now - app._sweepFrameAt) / 1000) * app.sweep.peakFadeDbPerSecond : 0;
 	app._sweepFrameAt = now;
 	app._sweepPeak = app.sweep.peakHold ? maxHold(app._sweepPeak, data, fadeDb) : undefined;
-	app._sweepAverage = averageSweep(app._sweepAverage, data);
-	if (now - (app._sweepAnalysedAt ?? 0) < ANALYSIS_INTERVAL_MS || !app.sweep.plan) return;
+	if (!app.sweep.plan || !app.sweep.peakMarkers) return;
+	const sinceAverage = now - (app._sweepAveragedAt ?? 0);
+	if (sinceAverage < AVERAGE_INTERVAL_MS) return;
+	app._sweepAveragedAt = now;
+	const factor = Math.ceil(data.length / ANALYSIS_BINS);
+	app._sweepAverage = averagePower(app._sweepAverage, reduceBins(data, factor), 1 - Math.exp(-sinceAverage / AVERAGE_TIME_MS));
+	if (now - (app._sweepAnalysedAt ?? 0) < ANALYSIS_INTERVAL_MS) return;
 	app._sweepAnalysedAt = now;
-	const axis = app.sweep.plan;
-	const spanMHz = axis.stopMHz - axis.startMHz;
-	app.sweep.peaks = app.sweep.peakMarkers ? findPeaks(app._sweepAverage, axis, PEAK_COUNT, Math.max(spanMHz / 40, 0.05)) : [];
+	app.sweep.peaks = strongestPeaks(powerToDb(app._sweepAverage), app.sweep.plan, factor);
+}
+
+/** `factor` is how many of the plan's bins each value of `line` covers. */
+function strongestPeaks(line: Float32Array, plan: SweepPlan, factor: number) {
+	const axis = { startMHz: plan.startMHz + ((factor - 1) / 2) * (plan.binWidthHz / 1e6), binWidthHz: plan.binWidthHz * factor };
+	const separation = Math.max((plan.stopMHz - plan.startMHz) / 40, 0.05);
+	if (plan.startMHz < VIDEO_BAND_MHZ) return findPeaks(line, axis, PEAK_COUNT, separation);
+	const { min, max } = VIDEO_SEPARATION_MHZ;
+	return findPeaks(line, axis, PEAK_COUNT, Math.max(min, Math.min(max, separation)), 10, VIDEO_WIDTH_MHZ);
 }
 
 /** Forget accumulated traces, e.g. for a new range or when the user clears peak hold. */
@@ -26,7 +47,11 @@ export function resetSweepTraces(app: AppInstance) {
 	app._sweepPeak = undefined;
 	app._sweepAverage = undefined;
 	app._sweepAnalysedAt = 0;
+	app._sweepAveragedAt = 0;
 	app._sweepFrameAt = 0;
+	app._sweepHeld = undefined;
+	app._sweepRowsPerSecond = undefined;
+	app._sweepRowsAt = undefined;
 	app.sweep.peaks = [];
 }
 

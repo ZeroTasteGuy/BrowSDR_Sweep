@@ -35,3 +35,9 @@ export interface SweepPeak {
 	freqMHz: number;
 	db: number;
 }
+
+/** A linked shader program with its uniform locations, looked up once. */
+export interface WaterfallProgram {
+	program: WebGLProgram;
+	uniforms: Map<string, WebGLUniformLocation | null>;
+}

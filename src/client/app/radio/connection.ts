@@ -2,6 +2,7 @@ import { markRaw } from 'vue';
 import { restoreDeviceGains } from './gain-settings';
 import type { PairedSdr } from './types';
 import { errorMessage, errorName } from '@/platform/errors';
+import { birriaCanTune } from '@/devices/birria/sweep';
 import type { AppInstance } from '@/app/core/receiver.types';
 import * as Comlink from 'comlink';
 import { getAllCatalogFilters, lookupDevice } from '@/radio/device-catalog';
@@ -134,6 +135,7 @@ export const connectionMethods = {
 			const ok = await this.backend.open(kind);
 			if (ok) {
 				this.connected = true;
+				await this.backend.setNoticeCallback(Comlink.proxy((message: string, lost: boolean) => this.onDeviceNotice(message, lost)));
 				const info = await this.backend.info();
 				this.info.boardName = info.name;
 				this.info.device = info;
@@ -145,15 +147,29 @@ export const connectionMethods = {
 					this.gains = restoreDeviceGains(caps, saved);
 					this.gainDeviceType = caps.deviceType;
 				}
+				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 
 				this.showMsg(`Connected to ${label}`);
-				await this.startStream();
+				// Sweep mode is still on after a lost connection; carry on with it.
+				if (this.sweepMode()) await this.startSweep();
+				else await this.startStream();
 			} else {
 				this.showMsg(`Failed to open ${label}.`);
 			}
 		} catch (e) {
 			this.showMsg(`${label} connect error: ` + errorMessage(e));
 		}
+	},
+	/** Show a device's own message; a lost connection also ends reception instead of leaving a frozen picture. */
+	onDeviceNotice(this: AppInstance, message: string, lost: boolean) {
+		this.showMsg(message);
+		if (!lost) return;
+		(async () => {
+			if (this.running) await this.togglePlay();
+			await this.backend.close();
+			this.connected = false;
+			this.deviceCapabilities = null;
+		})().catch((error: unknown) => console.error(error));
 	},
 	async disconnect(this: AppInstance) {
 		if (this.workspace) {
@@ -280,11 +296,11 @@ export const connectionMethods = {
 	},
 	async startStream(this: AppInstance, _isRestart = false) {
 		if (this.running) return;
+		this.sweep.active = false;
 		clearDecoderSources(this);
 		const usbOnly = isUsbOnlyDiagnostic(this);
 		this._initAudioCtx();
 		this._resetAudioPlayback(true);
-
 		this.initCanvas();
 		if (usbOnly) this.fps = 0;
 

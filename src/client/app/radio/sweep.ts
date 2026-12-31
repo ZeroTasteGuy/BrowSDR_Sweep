@@ -1,33 +1,35 @@
 import * as Comlink from 'comlink';
 import type { AppInstance } from '@/app/core/receiver.types';
-import { planSweep, SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
+import { SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
+import { birriaCanTune, planDeviceSweep } from '@/devices/birria/sweep';
 import { errorMessage } from '@/platform/errors';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
-import { channelLabel, FPV_BANDS, PEAK_FADE_OPTIONS, SWEEP_PRESETS } from '@/display/fpv';
+import { channelLabel, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
 
 export const sweepMethods = {
 	peakFadeOptions() {
 		return PEAK_FADE_OPTIONS;
 	},
-	sweepPresets() {
-		return SWEEP_PRESETS;
+	sweepPresets(this: AppInstance) {
+		if (this.deviceCapabilities?.deviceType !== 'birria') return SWEEP_PRESETS;
+		return [...STICK_PRESETS, ...SWEEP_PRESETS.filter((preset) => birriaCanTune(preset.startMHz, preset.stopMHz))];
 	},
 	fpvBands() {
 		return FPV_BANDS;
 	},
 	/** The preset matching the current range, or '' when the range was entered by hand. */
 	sweepPresetId(this: AppInstance) {
-		return SWEEP_PRESETS.find((preset) => preset.startMHz === this.sweep.startMHz && preset.stopMHz === this.sweep.stopMHz)?.id ?? '';
+		return ALL_PRESETS.find((preset) => preset.startMHz === this.sweep.startMHz && preset.stopMHz === this.sweep.stopMHz)?.id ?? '';
 	},
 	applySweepPreset(this: AppInstance, id: string) {
-		const preset = SWEEP_PRESETS.find((candidate) => candidate.id === id);
+		const preset = ALL_PRESETS.find((candidate) => candidate.id === id);
 		if (preset) Object.assign(this.sweep, { startMHz: preset.startMHz, stopMHz: preset.stopMHz });
 	},
 	/** Start peak hold and the averaged peaks over, e.g. after moving a transmitter. */
 	clearSweepPeaks(this: AppInstance) {
 		resetSweepTraces(this);
 	},
-	/** Zoom the display in on the part of the spectrum dragged across, without changing what the HackRF sweeps. */
+	/** Zoom the display in on the part of the spectrum dragged across, without changing what is swept. */
 	zoomToSweepRange(this: AppInstance, fromMHz: number, toMHz: number) {
 		const plan = this.sweep.plan;
 		if (!plan) return;
@@ -61,7 +63,7 @@ export const sweepMethods = {
 	/** Why the entered range can't be swept, or an empty string. Shown under the fields as you type. */
 	sweepError(this: AppInstance) {
 		try {
-			planSweep(sweepRequest(this));
+			planDeviceSweep(this.deviceCapabilities?.deviceType, sweepRequest(this));
 			return '';
 		} catch (error) {
 			return errorMessage(error);
@@ -71,7 +73,7 @@ export const sweepMethods = {
 	sweepAvailable(this: AppInstance) {
 		return this.connected && ['hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '') && this.remoteMode !== 'client';
 	},
-	/** Sweep is on by default, but only takes effect on a HackRF; other devices stream as usual. */
+	/** Sweep only takes effect on a HackRF or the Wi-Fi stick; other devices stream as usual. */
 	sweepMode(this: AppInstance) {
 		return this.sweep.enabled && this.sweepAvailable();
 	},
@@ -83,11 +85,13 @@ export const sweepMethods = {
 		}
 		const request = sweepRequest(this);
 		try {
-			this.sweep.plan = planSweep(request);
+			this.sweep.plan = planDeviceSweep(this.deviceCapabilities?.deviceType, request);
 		} catch (error) {
 			this.showMsg(errorMessage(error));
 			return;
 		}
+		// Read back, so it is the same reactive object drawing compares it with.
+		const { plan } = this.sweep;
 		this.sweep.active = true;
 		this.sweep.rate = 0;
 		resetSweepTraces(this);
@@ -99,7 +103,7 @@ export const sweepMethods = {
 		try {
 			await this.backend.startSweepStream(
 				{ ...request, gains: { ...this.gains } },
-				Comlink.proxy((spectrumData: Float32Array) => this.drawSpectrum(spectrumData)),
+				Comlink.proxy((rows: Float32Array, count: number) => this.drawSweepRows(rows, count, plan)),
 				Comlink.proxy((sweepsPerSecond: number) => {
 					this.sweep.rate = sweepsPerSecond;
 				}),
@@ -117,6 +121,7 @@ export const sweepMethods = {
 	},
 };
 
+const ALL_PRESETS = [...SWEEP_PRESETS, ...STICK_PRESETS];
 const ZOOM_HISTORY_LIMIT = 20;
 /** Same limit as the mouse wheel. */
 const MAX_ZOOM = 100;
@@ -130,12 +135,13 @@ function formatKHz(kHz: number) {
 }
 
 /**
- * Move a restored or typed range onto what the firmware will sweep: whole MHz, and a stop rounded up to
- * whole 20 MHz steps. Returns null when the range is invalid, so the inline error can explain it.
+ * Move a restored or typed range onto what the device will sweep: whole MHz, and a stop rounded up to
+ * whole tuning steps of the device. Returns null when the range is invalid, so the inline error can explain it.
  */
-export function normalizedSweepRange(sweep: { startMHz: number; stopMHz: number; binWidthKHz: number }) {
+export function normalizedSweepRange(sweep: { startMHz: number; stopMHz: number; binWidthKHz: number }, deviceType: string | undefined) {
 	try {
-		const plan = planSweep({ startMHz: sweep.startMHz, stopMHz: sweep.stopMHz, binWidthHz: sweep.binWidthKHz * 1e3 });
+		const request = { startMHz: sweep.startMHz, stopMHz: sweep.stopMHz, binWidthHz: sweep.binWidthKHz * 1e3 };
+		const plan = planDeviceSweep(deviceType, request);
 		return { startMHz: plan.startMHz, stopMHz: plan.stopMHz, binWidthKHz: plan.binWidthHz / 1e3 };
 	} catch {
 		return null;

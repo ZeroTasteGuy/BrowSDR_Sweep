@@ -33,19 +33,20 @@ export function encodeWaterfallLine(
 ) {
 	values.set(input);
 	for (let level = 1; level < levels.length; level++) {
-		const previous = levels[level - 1];
-		const current = levels[level];
-		for (let bin = 0; bin < current.bins; bin++) {
+		const { offset: from, bins: available } = levels[level - 1];
+		const { offset: to, bins } = levels[level];
+		for (let bin = 0; bin < bins; bin++) {
+			const end = from + Math.min(bin * 4 + 4, available);
 			let peak = -Infinity;
-			for (let child = bin * 4; child < Math.min(bin * 4 + 4, previous.bins); child++) {
-				peak = Math.max(peak, values[previous.offset + child]);
-			}
-			values[current.offset + bin] = peak;
+			for (let child = from + bin * 4; child < end; child++) if (values[child] > peak) peak = values[child];
+			values[to + bin] = peak;
 		}
 	}
+	const scale = 65535 / WATERFALL_DB_SPAN;
 	for (let i = 0; i < values.length; i++) {
-		const value = Number.isFinite(values[i]) ? values[i] : WATERFALL_DB_MIN;
-		const encoded = Math.round(Math.max(0, Math.min(1, (value - WATERFALL_DB_MIN) / WATERFALL_DB_SPAN)) * 65535);
+		const value = values[i];
+		// Also false for NaN; infinities and gaps read as the lowest level.
+		const encoded = value > WATERFALL_DB_MIN && value < Infinity ? Math.min(65535, ((value - WATERFALL_DB_MIN) * scale + 0.5) | 0) : 0;
 		bytes[i * 2] = encoded >> 8;
 		bytes[i * 2 + 1] = encoded & 255;
 	}

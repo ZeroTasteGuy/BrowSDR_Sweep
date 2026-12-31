@@ -322,15 +322,23 @@ function watchSweepSettings(this: AppInstance) {
 			restart(0);
 		},
 	);
+	// Show the range the device will really sweep (the stop rounds up to whole tuning steps).
+	const showRealRange = () => {
+		const range = normalizedSweepRange(this.sweep, this.deviceCapabilities?.deviceType);
+		if (range) Object.assign(this.sweep, range);
+	};
+	this.$watch(() => this.deviceCapabilities?.deviceType, showRealRange);
 	this.$watch(
 		() => [this.sweep.startMHz, this.sweep.stopMHz, this.sweep.binWidthKHz],
 		() => {
-			// Show the range the firmware will really sweep (the stop rounds up to whole 20 MHz steps).
-			const range = normalizedSweepRange(this.sweep);
-			if (range) Object.assign(this.sweep, range);
+			showRealRange();
 			this.saveSetting();
 			if (this.sweep.enabled) restart(0);
 		},
+	);
+	this.$watch(
+		() => this.sweep.waterfallSpeed,
+		() => this.saveSetting(),
 	);
 	this.$watch(
 		() => [this.sweep.peakHold, this.sweep.peakFadeDbPerSecond, this.sweep.peakMarkers, this.sweep.channelBand],
@@ -351,7 +359,14 @@ function watchGainChanges(this: AppInstance) {
 		'gains',
 		() => {
 			if (this.autoGain.active) return;
-			if (this.autoGain.enabled && this.running && !this._gainsFromCode && !this._applyingSync && this.remoteMode !== 'client') {
+			if (
+				this.autoGain.enabled &&
+				this.autoGainSupported() &&
+				this.running &&
+				!this._gainsFromCode &&
+				!this._applyingSync &&
+				this.remoteMode !== 'client'
+			) {
 				// Moving a gain slider by hand takes over from auto gain.
 				this.autoGain.enabled = false;
 				this.showMsg('Auto gain off: gain changed by hand');

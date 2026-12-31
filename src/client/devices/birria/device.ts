@@ -1,6 +1,6 @@
 import type { SdrDevice, SdrDeviceInfo, GainControl } from '@/radio/types';
 
-/** Where tools/birria-bridge/birria_bridge.py listens by default. */
+/** Where the BirriaSDR bridge listens by default. */
 export const BIRRIA_BRIDGE_URL = 'ws://127.0.0.1:8075';
 
 /**
@@ -31,6 +31,9 @@ export class BirriaBridgeDevice implements SdrDevice {
 		{ name: 'Digital', min: 0, max: 12, step: 1, default: 0, type: 'slider' },
 	];
 
+	onSweepRate: ((sweepsPerSecond: number) => void) | null = null;
+	onNotice: ((message: string, lost: boolean) => void) | null = null;
+
 	private ws: WebSocket | null = null;
 	private gains = { lna: 1, lpf: 4, digital: 0 };
 	private onData: ((data: ArrayBufferView) => void) | null = null;
@@ -45,12 +48,16 @@ export class BirriaBridgeDevice implements SdrDevice {
 		});
 		ws.onmessage = (event) => {
 			if (typeof event.data === 'string') {
-				const msg = JSON.parse(event.data) as { type?: string; message?: string };
-				if (msg.type === 'error') console.error('BirriaSDR bridge:', msg.message);
+				const msg = JSON.parse(event.data) as { type?: string; message?: string; sweepsPerSecond?: number };
+				if (msg.type === 'error') this.onNotice?.(`Wi-Fi stick: ${msg.message ?? 'unknown error'}`, false);
+				else if (msg.type === 'rate' && Number.isFinite(msg.sweepsPerSecond)) this.onSweepRate?.(Number(msg.sweepsPerSecond));
 			} else this.onData?.(new Int8Array(event.data));
 		};
 		ws.onclose = () => {
+			// close() clears this.ws first, so only a bridge that went away gets here with it set.
+			if (this.ws !== ws) return;
 			this.ws = null;
+			this.onNotice?.('Lost the connection to the BirriaSDR bridge. Check that it is still running, then add the stick again.', true);
 		};
 		this.ws = ws;
 	}
@@ -62,8 +69,9 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	close(): Promise<void> {
-		this.ws?.close();
+		const { ws } = this;
 		this.ws = null;
+		ws?.close();
 		return Promise.resolve();
 	}
 
@@ -120,6 +128,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 
 	stopRx(): Promise<void> {
 		this.onData = null;
+		this.onSweepRate = null;
 		return this.ws ? this.send({ cmd: 'stop' }) : Promise.resolve();
 	}
 }

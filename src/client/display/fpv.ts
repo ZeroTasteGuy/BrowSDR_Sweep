@@ -10,6 +10,12 @@ export const SWEEP_PRESETS: SweepPreset[] = [
 	{ id: 'sub-ghz', label: '868 / 915 MHz control (860–940)', startMHz: 860, stopMHz: 940 },
 ];
 
+/** Only for the Wi-Fi stick: these aren't whole HackRF steps, and the HackRF is far too slow to show packets. */
+export const STICK_PRESETS: SweepPreset[] = [
+	{ id: 'stick-full', label: '5 GHz full (5080–6185)', startMHz: 5080, stopMHz: 6185 },
+	{ id: 'stick-packets', label: 'Packets F4 (5785–5815)', startMHz: 5785, stopMHz: 5815 },
+];
+
 /** Peak hold fade speeds in dB per second; 0 holds peaks until cleared. */
 export const PEAK_FADE_OPTIONS = [
 	{ value: 0, label: 'Off (hold)' },
@@ -41,37 +47,101 @@ export function channelLabel(band: FpvBand, index: number): string {
 
 const binMHz = (axis: SweepAxis) => axis.binWidthHz / 1e6;
 
-/** Median level of the line, as an estimate of the noise floor. */
+/** Median level of the line, as an estimate of the noise floor. An even sample of the bins is enough. */
 export function noiseFloor(line: Float32Array): number {
-	const valid = line.filter((value) => value > -200).sort();
+	const stride = Math.ceil(line.length / 4096);
+	const sample = new Float32Array(Math.ceil(line.length / stride));
+	for (let i = 0; i < sample.length; i++) sample[i] = line[i * stride];
+	const valid = sample.filter((value) => value > -200).sort();
 	return valid.length ? valid[Math.floor(valid.length / 2)] : -200;
 }
 
 /**
- * The strongest local maxima at least `minSeparationMHz` apart and `minAboveFloorDb` above the noise floor,
- * strongest first. Greedy: take the highest bin, blank its neighbourhood, repeat.
+ * The strongest peaks at least `minSeparationMHz` apart and `minAboveFloorDb` above the noise floor,
+ * strongest first. Greedy: take the highest bin, blank its neighbourhood, repeat. With `maxWidthMHz`, wide
+ * signals count once and report the centre of their power, because the highest bin of a flat-topped
+ * digital video signal is anywhere in its width.
  */
-export function findPeaks(line: Float32Array, axis: SweepAxis, count: number, minSeparationMHz: number, minAboveFloorDb = 10): SweepPeak[] {
+export function findPeaks(
+	line: Float32Array,
+	axis: SweepAxis,
+	count: number,
+	minSeparationMHz: number,
+	minAboveFloorDb = 10,
+	maxWidthMHz = 0,
+): SweepPeak[] {
 	const threshold = noiseFloor(line) + minAboveFloorDb;
 	const guard = Math.max(1, Math.round(minSeparationMHz / binMHz(axis)));
-	const order = Array.from(line.keys()).sort((a, b) => line[b] - line[a]);
-	const taken: number[] = [];
+	const rest = line.slice();
 	const peaks: SweepPeak[] = [];
-	for (const bin of order) {
-		if (peaks.length >= count || line[bin] < threshold) break;
-		if (taken.some((other) => Math.abs(other - bin) < guard)) continue;
-		taken.push(bin);
-		peaks.push({ freqMHz: axis.startMHz + bin * binMHz(axis), db: line[bin] });
+	while (peaks.length < count) {
+		let bin = 0;
+		for (let i = 1; i < rest.length; i++) if (rest[i] > rest[bin]) bin = i;
+		if (!(rest[bin] >= threshold)) break;
+		const signal = maxWidthMHz ? signalAround(rest, bin, axis, maxWidthMHz) : { from: bin, to: bin, centre: bin };
+		peaks.push({ freqMHz: axis.startMHz + signal.centre * binMHz(axis), db: line[bin] });
+		rest.fill(-Infinity, Math.max(0, signal.from - guard + 1), signal.to + guard);
 	}
 	return peaks;
 }
 
-/** Exponential average across sweeps in linear power, so the analysis isn't thrown by single-sweep noise. */
-export function averageSweep(previous: Float32Array | undefined, line: Float32Array, weight = 0.3): Float32Array {
-	if (!previous || previous.length !== line.length) return line.slice();
-	for (let i = 0; i < line.length; i++) {
-		const power = (1 - weight) * 10 ** (previous[i] / 10) + weight * 10 ** (line[i] / 10);
-		previous[i] = 10 * Math.log10(power);
+/** A signal's flat top may dip this far, for this many MHz, before it counts as two signals. */
+const TOP_DB = 10;
+const DIP_MHZ = 0.5;
+
+/** The run of bins near the level of the peak at `bin`, and the centre of its power. */
+function signalAround(line: Float32Array, bin: number, axis: SweepAxis, maxWidthMHz: number) {
+	const level = line[bin] - TOP_DB;
+	const reach = Math.round(maxWidthMHz / binMHz(axis));
+	const dip = Math.max(1, Math.round(DIP_MHZ / binMHz(axis)));
+	const edge = (step: 1 | -1) => {
+		let last = bin;
+		for (let i = bin + step; line[i] !== undefined && Math.abs(i - bin) <= reach && Math.abs(i - last) <= dip; i += step)
+			if (line[i] >= level) last = i;
+		return last;
+	};
+	const from = edge(-1);
+	const to = edge(1);
+	let total = 0;
+	let moment = 0;
+	for (let i = from; i <= to; i++) {
+		const power = dbToPower(line[i]);
+		total += power;
+		moment += power * i;
 	}
-	return previous;
+	return { from, to, centre: moment / total };
+}
+
+/** 1/16 dB steps from -200 to +56 dB: averaging runs on every drawn frame, and a table is far cheaper than pow. */
+const POWER_TABLE = Float64Array.from({ length: 4096 }, (_, i) => 10 ** ((i / 16 - 200) / 10));
+
+function dbToPower(db: number) {
+	return POWER_TABLE[Math.max(0, Math.min(4095, Math.round((db + 200) * 16)))];
+}
+
+/** Exponential average across sweeps in linear power, so the analysis isn't thrown by single-sweep noise. */
+export function averagePower(previous: Float32Array | undefined, line: Float32Array, weight = 0.3): Float32Array {
+	const fresh = !previous || previous.length !== line.length;
+	const average = fresh ? new Float32Array(line.length) : previous;
+	const take = fresh ? 1 : weight;
+	for (let i = 0; i < line.length; i++) average[i] += (dbToPower(line[i]) - average[i]) * take;
+	return average;
+}
+
+/** Average power back in dB. */
+export function powerToDb(power: Float32Array): Float32Array {
+	return power.map((value) => (value > 0 ? 10 * Math.log10(value) : -200));
+}
+
+/** Combine each `factor` neighbouring bins into one, keeping the peak. */
+export function reduceBins(line: Float32Array, factor: number): Float32Array {
+	if (factor <= 1) return line;
+	const out = new Float32Array(Math.ceil(line.length / factor));
+	for (let i = 0, from = 0; i < out.length; i++, from += factor) {
+		const end = Math.min(line.length, from + factor);
+		let peak = -Infinity;
+		for (let j = from; j < end; j++) if (line[j] > peak) peak = line[j];
+		out[i] = peak;
+	}
+	return out;
 }

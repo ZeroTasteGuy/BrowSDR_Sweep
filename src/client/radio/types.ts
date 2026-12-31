@@ -63,6 +63,10 @@ export interface SdrDevice {
 	/** Receive-only firmware sweep over startMHz..stopMHz; callback gets raw 16 KiB sweep blocks. */
 	startSweep?(range: { startMHz: number; stopMHz: number }, callback: (data: ArrayBufferView) => void): Promise<void>;
 	stopRx(): Promise<void>;
+	/** Set while sweeping: the device's own count of sweeps per second, when it combines sweeps before sending them. */
+	onSweepRate?: ((sweepsPerSecond: number) => void) | null;
+	/** Messages for the user from the device; `lost` when the connection is gone. */
+	onNotice?: ((message: string, lost: boolean) => void) | null;
 }
 
 export interface RxStreamStats {

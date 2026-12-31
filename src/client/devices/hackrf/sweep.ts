@@ -23,7 +23,8 @@ export const SWEEP_BIN_WIDTHS_HZ = Array.from(
 	(_, i) => SWEEP_SAMPLE_RATE_HZ / (MIN_FFT_SIZE * 2 ** i),
 );
 
-export function planSweep({ startMHz, stopMHz, binWidthHz }: SweepRequest): SweepPlan {
+/** `stepHz` is what the range is rounded to: the HackRF's tuning step, or finer for devices that allow it. */
+export function planSweep({ startMHz, stopMHz, binWidthHz }: SweepRequest, stepHz = SWEEP_TUNE_STEP_HZ): SweepPlan {
 	if (![startMHz, stopMHz, binWidthHz].every(Number.isFinite)) throw new Error('Sweep start, stop and bin width must be numbers.');
 	const start = Math.floor(startMHz);
 	const requestedStop = Math.ceil(stopMHz);
@@ -31,7 +32,7 @@ export function planSweep({ startMHz, stopMHz, binWidthHz }: SweepRequest): Swee
 	if (requestedStop <= start) throw new Error('Sweep stop must be higher than start.');
 	if (requestedStop > SWEEP_MAX_MHZ) throw new Error(`Sweep stop must be ${SWEEP_MAX_MHZ} MHz or lower.`);
 	if (binWidthHz <= 0) throw new Error('Sweep bin width must be greater than zero.');
-	const stepMHz = SWEEP_TUNE_STEP_HZ / 1e6;
+	const stepMHz = stepHz / 1e6;
 	const steps = Math.ceil((requestedStop - start) / stepMHz);
 	const fftSize = Math.min(MAX_FFT_SIZE, Math.max(MIN_FFT_SIZE, 2 ** Math.ceil(Math.log2(SWEEP_SAMPLE_RATE_HZ / binWidthHz))));
 	return {
@@ -39,7 +40,7 @@ export function planSweep({ startMHz, stopMHz, binWidthHz }: SweepRequest): Swee
 		stopMHz: start + steps * stepMHz,
 		fftSize,
 		binWidthHz: SWEEP_SAMPLE_RATE_HZ / fftSize,
-		binCount: steps * fftSize,
+		binCount: (steps * fftSize * stepHz) / SWEEP_SAMPLE_RATE_HZ,
 	};
 }
 
