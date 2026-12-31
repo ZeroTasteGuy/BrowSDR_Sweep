@@ -3,6 +3,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { SWEEP_BIN_WIDTHS_HZ } from '@/devices/hackrf/sweep';
 import { birriaCanTune, birriaLiveRange, planDeviceSweep } from '@/devices/birria/sweep';
 import { errorMessage } from '@/platform/errors';
+import type { SweepPreset } from '@/display/types';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
 import { CHANNEL_SPAN_MHZ, channelLabel, channelPresets, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
 
@@ -42,6 +43,28 @@ export const sweepMethods = {
 		const { centerFreq } = this.radio;
 		if (this.fastLiveView() && this.sweep.liveChannelMHz !== centerFreq) return '';
 		return this.channelPresets().find((preset) => preset.id === `channel-${centerFreq}`)?.id ?? '';
+	},
+	/** The channel shown on its own, in sweep or normal mode, or ''. */
+	channelId(this: AppInstance) {
+		const id = this.sweep.enabled ? this.sweepPresetId() : this.liveChannelId();
+		return id.startsWith('channel-') ? id : '';
+	},
+	async applyChannel(this: AppInstance, id: string) {
+		if (this.sweep.enabled) this.applySweepPreset(id);
+		else await this.applyLiveChannel(id);
+	},
+	/** The Preset menu has one entry for all channels, 'channel'; which one is picked in a menu of its own. */
+	presetMenuId(this: AppInstance) {
+		if (this.channelId()) return 'channel';
+		return this.sweep.enabled ? this.sweepPresetId() : '';
+	},
+	async applyPresetMenu(this: AppInstance, id: string) {
+		if (id !== 'channel') return this.applyChannel(id);
+		const { startMHz, stopMHz } = this.sweep;
+		const centre = this.sweep.enabled ? (startMHz + stopMHz) / 2 : this.radio.centerFreq;
+		const distance = (preset: SweepPreset) => Math.abs((preset.startMHz + preset.stopMHz) / 2 - centre);
+		const [nearest] = this.channelPresets().sort((a, b) => distance(a) - distance(b));
+		if (nearest) await this.applyChannel(nearest.id);
 	},
 	/** Tune normal mode to one channel; '' goes back to everything around the centre. */
 	async applyLiveChannel(this: AppInstance, id: string) {

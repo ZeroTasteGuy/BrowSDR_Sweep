@@ -122,6 +122,12 @@ describe('sweep panel helpers', () => {
 		receiver.applySweepPreset('channel-5806');
 		expect(receiver.sweep).toMatchObject({ startMHz: 5796, stopMHz: 5816 });
 		expect(receiver.sweepPresetId()).toBe('channel-5806');
+		receiver.sweep.enabled = true;
+		expect([receiver.presetMenuId(), receiver.channelId()]).toEqual(['channel', 'channel-5806']);
+		receiver.applyPresetMenu('fpv-5g8');
+		expect([receiver.presetMenuId(), receiver.channelId()]).toEqual(['fpv-5g8', '']);
+		receiver.applyPresetMenu('channel');
+		expect(receiver.channelId()).toBe('channel-5732');
 		receiver.sweep.channelBand = 'IMD6C';
 		expect(receiver.sweepPresetId()).toBe('');
 		expect(receiver.channelPresets().map((preset) => preset.label)).toContain('F4 (5800)');

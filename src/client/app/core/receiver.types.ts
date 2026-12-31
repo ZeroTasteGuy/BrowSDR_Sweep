@@ -159,6 +159,10 @@ export interface ReceiverMethods {
 	fpvBands(): FpvBand[];
 	channelSet(): FpvBand | undefined;
 	channelPresets(): SweepPreset[];
+	channelId(): string;
+	applyChannel(id: string): Promise<void>;
+	presetMenuId(): string;
+	applyPresetMenu(id: string): Promise<void>;
 	liveChannelId(): string;
 	applyLiveChannel(id: string): Promise<void>;
 	sweepPresetId(): string;
