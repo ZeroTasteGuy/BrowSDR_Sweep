@@ -18,30 +18,29 @@ describe('auto gain on the Wi-Fi stick', () => {
 			}
 	});
 
-	it('holds the default with the recorded VTX and leaves room before raising', () => {
-		expect(nextStickGain(gains(1, 4), level(-12), 0.2).done).toBe(true);
-		expect(nextStickGain(gains(1, 4), level(-30), 0.2).gains).toEqual(gains(1, 5));
-		expect(nextStickGain(gains(1, 4, 6), level(-1), 0.2).gains).toEqual(gains(1, 4));
+	it('uses the LNA only, and takes back gain set by hand in the later stages first', () => {
+		expect(nextStickGain(gains(1, 4), level(-51, -63), 0.2).gains).toEqual(gains(2, 4));
+		expect(nextStickGain(gains(2, 4), level(-12), 0.2).done).toBe(true);
+		expect(nextStickGain(gains(1, 8, 6), level(-1), 0.2).gains).toEqual(gains(1, 4));
+		expect(nextStickGain(gains(1, 4), level(-1), 0.2).gains).toEqual(gains(0, 4));
+		expect(nextStickGain(gains(0, 4), level(-1), 0.2).done).toBe(true);
 	});
 
-	// The real steps in dB are unknown, so it must settle whatever they are.
+	// Measured: 6, 6 and 8 dB at 2.4 GHz, about 7, 5 and 2 dB at 5.5 GHz.
 	it.each([
-		[4, 1],
-		[8, 2.5],
-		[15, 3],
-		[17, 6],
-	])('settles without hunting with LNA steps of %d dB and filter steps of %d dB', (lnaStep, filterStep) => {
-		for (const signal of [-60, -40, -12, 5, 25]) {
+		['2.4 GHz', [0, 6, 12, 20]],
+		['5.5 GHz', [0, 7, 12, 14]],
+	])('settles without hunting at %s, whatever the signal', (_band, lna) => {
+		for (let signal = -60; signal <= 30; signal += 3) {
 			let now = gains(1, 4);
 			const governor = createGainGovernor(10);
 			let late = 0;
 			for (let i = 0; i < 480; i++) {
-				const peak = Math.min(0, signal + (now.LNA - 1) * lnaStep + (now.Filter - 4) * filterStep);
+				const peak = Math.min(0, signal + lna[now.LNA] - lna[1]);
 				const reading = level(peak, Math.min(-3, peak - 12), peak >= 0 ? 0.02 : 0);
 				const next = nextStickGain(now, reading, 0.2);
 				if (next.done) continue;
-				const act = governor.decide(stickGainTotal(now), stickGainTotal(next.gains), receiverOverloaded(reading), i * 250).act;
-				if (!act) continue;
+				if (!governor.decide(stickGainTotal(now), stickGainTotal(next.gains), receiverOverloaded(reading), i * 250).act) continue;
 				now = next.gains;
 				// Up to 75 s: after an overload one more step up is held back for a minute.
 				if (i > 300) late++;
