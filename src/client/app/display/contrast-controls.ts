@@ -13,17 +13,17 @@ export default defineComponent({
 			<UiButton variant="secondary" @click="resetContrast"
 				title="Restore the original Top and Floor levels. Does not change reception gains.">Reset levels</UiButton>
 		</UiFormRow>
-		<UiFormRow><label>Waterfall Min</label>
-			<UiSlider :model-value="receiver.display.minDB" @update:model-value="setMinimum"
-				:min="-200" :max="-1"
-				input-label="Waterfall minimum" :value-text="receiver.display.minDB.toFixed(0) + ' dB'" />
-		</UiFormRow>
-		<UiFormRow><label>Waterfall Max</label>
+		<UiFormRow><label>Top</label>
 			<UiSlider :model-value="receiver.display.maxDB" @update:model-value="setMaximum"
 				:min="-199" :max="0"
-				input-label="Waterfall maximum" :value-text="receiver.display.maxDB.toFixed(0) + ' dB'" />
+				input-label="Top level" :value-text="receiver.display.maxDB.toFixed(0) + ' dB'" />
 		</UiFormRow>
-		<p class="rx-level-hint">Also set by Top and Floor right of the waterfall. They change the picture only, not the gains.</p>
+		<UiFormRow><label>Floor</label>
+			<UiSlider :model-value="receiver.display.minDB" @update:model-value="setMinimum"
+				:min="-200" :max="-1"
+				input-label="Floor level" :value-text="receiver.display.minDB.toFixed(0) + ' dB'" />
+		</UiFormRow>
+		<p class="rx-level-hint">Same as the Top and Floor sliders beside the waterfall. They change the picture only, not the gains.</p>
 	</div>`,
 	setup() {
 		const receiver = inject<AppInstance>('receiver');

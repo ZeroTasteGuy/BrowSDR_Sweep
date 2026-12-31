@@ -43,6 +43,8 @@ export function createAppData() {
 		recentRemoteIds: [] as string[],
 		remotePeerId: '',
 		snackbar: { show: false, message: '' },
+		/** Why the last connection failed or ended; the start screen shows it until the next attempt. */
+		connectProblem: '',
 		audioUnlockPendingId: null as string | null,
 		radio: {
 			centerFreq: 100.0,
@@ -114,7 +116,7 @@ export function createAppData() {
 		},
 		sidebarOpen: false,
 		showAbout: false,
-		collapsedPanels: { bookmarks: true } as Record<string, boolean>,
+		collapsedPanels: { bookmarks: true, sweepDetails: true } as Record<string, boolean>,
 		vfoConflictDialog: {
 			show: false,
 			vfoIndex: -1,

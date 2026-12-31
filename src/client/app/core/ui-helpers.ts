@@ -101,9 +101,14 @@ export const uiHelperMethods = {
 	showMsg(this: AppInstance, msg: string) {
 		this.snackbar.message = msg;
 		this.snackbar.show = true;
-		setTimeout(() => {
-			this.snackbar.show = false;
-		}, 3000);
+		// Long messages stay long enough to read, and an older message's timer must not hide a newer one.
+		clearTimeout(this._snackbarTimer);
+		this._snackbarTimer = setTimeout(
+			() => {
+				this.snackbar.show = false;
+			},
+			Math.max(3000, Math.min(10000, msg.length * 70)),
+		);
 	},
 	toggleSidebar(this: AppInstance) {
 		// Narrow screens slide the controls over the plot; wide screens fold them away.

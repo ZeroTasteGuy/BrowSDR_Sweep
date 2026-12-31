@@ -160,7 +160,7 @@ Choose **RX1** or **RX2** using **RX Channel** in the Radio panel, then select *
 
 ### HackRF sweep mode
 
-With a HackRF connected, tick **Sweep mode (HackRF)** in the Sweep panel to view a wide range (default 5300–6000 MHz) in one spectrum and waterfall. It uses the firmware's own `hackrf_sweep` mechanism (USB API 1.04 or newer), receive only. Set start and stop in MHz (the stop is rounded up to a whole number of 20 MHz steps), the bin width (the nearest finer power-of-two FFT is used, 5–1250 kHz) and the LNA, VGA and Amp gains. The panel shows the sweep rate, and **Peak hold** adds a max-hold trace. Levels are relative, not calibrated. Unticking the box returns to the normal receiver without reconnecting. Sweep is not available while sharing, and sharing is disabled while sweep is on.
+With a HackRF connected, press **Sweep** in the View panel to view a wide range (default 5300–6000 MHz) in one spectrum and waterfall. It uses the firmware's own `hackrf_sweep` mechanism (USB API 1.04 or newer), receive only. Set start and stop in MHz (the stop is rounded up to a whole number of 20 MHz steps), the bin width (the nearest finer power-of-two FFT is used, 5–1250 kHz) and the LNA, VGA and Amp gains. The panel shows the sweep rate, and **Peak hold** adds a max-hold trace. Levels are relative, not calibrated. Pressing **Normal** returns to the normal receiver without reconnecting. Sweep is not available while sharing, and sharing is disabled while sweep is on.
 
 ### Automatic receive gains (LimeSDR and HackRF)
 

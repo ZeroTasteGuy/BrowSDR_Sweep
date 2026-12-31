@@ -259,6 +259,8 @@ export const bookmarkMethods = {
 /** Without VFOs a bookmark only retunes the receiver; its VFO, audio and decoder settings are ignored. */
 function retuneToBookmark(this: AppInstance, bm: Bookmark) {
 	const centerFreq = bm.type === 'individual' ? bm.freq : bm.centerFreq;
+	// A bookmark is one frequency, which only normal mode can show.
+	if (this.sweepMode()) this.sweep.enabled = false;
 	if (centerFreq !== undefined) this.radio.centerFreq = centerFreq;
 	if (bm.type !== 'individual' && bm.sampleRate) this.radio.sampleRate = bm.sampleRate;
 }
