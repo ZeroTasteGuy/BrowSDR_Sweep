@@ -62,6 +62,7 @@ export function createAppData() {
 			/** Share of the plot height the spectrum takes, in percent. */
 			spectrumSplit: 45,
 			...DEFAULT_SPECTRUM_RANGE,
+			autoLevels: true,
 		},
 		gains: {} as Record<string, number>,
 		gainDeviceType: '',

@@ -44,7 +44,8 @@ export default defineComponent({
 				generation++;
 				level.value = null;
 				clearInterval(timer);
-				supported.value = receiver.remoteMode !== 'client' && ['hackrf', 'limesdr'].includes(receiver.deviceCapabilities?.deviceType ?? '');
+				supported.value =
+					receiver.remoteMode !== 'client' && ['hackrf', 'limesdr', 'birria'].includes(receiver.deviceCapabilities?.deviceType ?? '');
 				if (supported.value && receiver.running && receiver.gains['Receive Mode'] !== 1) timer = setInterval(() => void poll(), 250);
 			},
 			{ immediate: true },

@@ -1,8 +1,9 @@
 import { errorMessage } from '@/platform/errors';
 import type { AppInstance } from '@/app/core/receiver.types';
 import { limeGainTotal, nextLimeGain } from '@/radio/lime-auto-gain';
-import type { LimeGains, HackRFGains, DeviceCapabilities, RxLevel, AutoGainMode } from '@/radio/types';
+import type { LimeGains, HackRFGains, StickGains, DeviceCapabilities, RxLevel, AutoGainMode } from '@/radio/types';
 import { createHackRFGainAdjustment, hackrfGainTotal } from '@/radio/hackrf-auto-gain';
+import { nextStickGain, stickGainTotal } from '@/radio/stick-auto-gain';
 import { createGainGovernor } from '@/radio/auto-gain-governor';
 import { receiverOverloaded } from '@/radio/auto-gain-level';
 import type { AutoGainPreset, GainStep } from './types';
@@ -76,7 +77,11 @@ export const autoGainMethods = {
 		let tuned = '';
 		let adjustHackrf = createHackRFGainAdjustment(0.5, false);
 		let after = Date.now() + 150;
-		const governor = createGainGovernor();
+		const stick = this.deviceCapabilities?.deviceType === 'birria';
+		// Each change interrupts the stick's sweep, so be slow to raise its gain, and give it time to apply one.
+		const governor = createGainGovernor(stick ? STICK_RAISE_READINGS : undefined);
+		const settleMs = stick ? 400 : 150;
+		const begun = Date.now();
 		/** The last gains that held steady, the first fallback on overload. */
 		const memory: { locked: Record<string, number> | null } = { locked: null };
 		this.autoGain.status = 'Measuring receiver level…';
@@ -102,7 +107,8 @@ export const autoGainMethods = {
 				}
 				const level = await this.backend.getRxLevel();
 				if (!wanted()) break;
-				if (!level || level.started < after || Date.now() - level.timestamp > 1000) continue;
+				if (!level && stick) reportSilentBridge(this, begun);
+				if (!isFresh(level, after)) continue;
 				this.autoGain.level = level;
 				this.autoGain.overload = receiverOverloaded(level);
 				const proposal = planLoopStep(
@@ -113,8 +119,8 @@ export const autoGainMethods = {
 					memory,
 				);
 				if (!proposal) continue;
-				await applyLoopGains.call(this, isHackrf ? HACKRF_NAMES : LIME_NAMES, proposal, wanted);
-				after = Date.now() + 150;
+				await applyLoopGains.call(this, gainNames(this), proposal, wanted);
+				after = Date.now() + settleMs;
 			}
 		} finally {
 			if (this._autoGainLoop === token) this._autoGainLoop = null;
@@ -125,10 +131,11 @@ export const autoGainMethods = {
 		}
 	},
 	autoGainSupported(this: AppInstance) {
-		return this.gains['Receive Mode'] !== 1 && ['limesdr', 'hackrf'].includes(this.deviceCapabilities?.deviceType ?? '');
+		return this.gains['Receive Mode'] !== 1 && ['limesdr', 'hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '');
 	},
 	autoGainControls(this: AppInstance) {
-		return this.deviceCapabilities?.deviceType === 'hackrf' ? 'LNA, VGA and RF amplifier' : 'LNA, TIA and PGA';
+		const type = this.deviceCapabilities?.deviceType;
+		return type === 'hackrf' ? 'LNA, VGA and RF amplifier' : type === 'birria' ? 'LNA and Filter' : 'LNA, TIA and PGA';
 	},
 	cancelAutoGain(this: AppInstance) {
 		this.autoGain.cancelled = true;
@@ -256,6 +263,23 @@ function startWithMinimumGain(capabilities: DeviceCapabilities | null, gains: Re
 
 const HACKRF_NAMES = ['Amp (14dB)', 'LNA', 'VGA'];
 const LIME_NAMES = ['LNA', 'TIA', 'PGA'];
+const STICK_NAMES = ['LNA', 'Filter', 'Digital'];
+/** Readings of a quarter second that must agree before the stick's gain goes up. */
+const STICK_RAISE_READINGS = 10;
+
+function isFresh(level: RxLevel | null, after: number): level is RxLevel {
+	return !!level && level.started >= after && Date.now() - level.timestamp <= 1000;
+}
+
+/** Bridges from before auto gain never report a level. */
+function reportSilentBridge(app: AppInstance, since: number) {
+	if (Date.now() - since > 3000) app.autoGain.status = 'No level from the BirriaSDR bridge; it may be too old for auto gain';
+}
+
+function gainNames(app: AppInstance) {
+	const type = app.deviceCapabilities?.deviceType;
+	return type === 'hackrf' ? HACKRF_NAMES : type === 'birria' ? STICK_NAMES : LIME_NAMES;
+}
 
 /** Turn one level reading into gains to apply now, or null to hold. Sets the status line either way. */
 function planLoopStep(
@@ -266,11 +290,18 @@ function planLoopStep(
 	memory: { locked: Record<string, number> | null },
 ): Record<string, number> | null {
 	const isHackrf = !!adjustHackrf;
-	const current = pickGains(app, isHackrf ? HACKRF_NAMES : LIME_NAMES);
-	const total = (gains: Record<string, number>) => (isHackrf ? hackrfGainTotal(gains as HackRFGains) : limeGainTotal(gains as LimeGains));
+	const current = pickGains(app, gainNames(app));
+	const isStick = app.deviceCapabilities?.deviceType === 'birria';
+	const total = (gains: Record<string, number>) =>
+		isHackrf ? hackrfGainTotal(gains as HackRFGains) : isStick ? stickGainTotal(gains as StickGains) : limeGainTotal(gains as LimeGains);
 	let next: GainStep;
 	try {
-		next = adjustHackrf ? adjustHackrf(current) : nextLimeGain(current as LimeGains, level, app.autoGain.target / 100);
+		const preference = app.autoGain.target / 100;
+		next = adjustHackrf
+			? adjustHackrf(current)
+			: isStick
+				? nextStickGain(current as StickGains, level, preference)
+				: nextLimeGain(current as LimeGains, level, preference);
 	} catch (error) {
 		app.autoGain.status = errorMessage(error);
 		return null;
@@ -328,8 +359,13 @@ async function applyLoopGains(this: AppInstance, names: string[], nextGains: Rec
 	const applied = pickGains(this, names);
 	this.autoGain.active = true;
 	try {
-		await applyGainChanges.call(this, names, nextGains, applied, wanted);
+		if (names === STICK_NAMES) {
+			// All codes in one command: the sweep pauses for each.
+			await this.backend.setGains(nextGains);
+			Object.assign(applied, nextGains);
+		} else await applyGainChanges.call(this, names, nextGains, applied, wanted);
 		this._gainMarkerPending = true;
+		this._autoLevels?.gainChanged(performance.now());
 	} catch (error) {
 		if (wanted()) this.autoGain.status = errorMessage(error);
 	} finally {

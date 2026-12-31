@@ -9,19 +9,19 @@ import { DEFAULT_SPECTRUM_RANGE } from '@/display/spectrum-range';
 afterEach(() => vi.useRealTimers());
 
 it('keeps slider scales and the unedited bound fixed, including at crossing limits', async () => {
-	const receiver = reactive({ display: { minDB: -110, maxDB: -50 }, running: false });
+	const receiver = reactive({ display: { minDB: -110, maxDB: -50, autoLevels: false }, running: false });
 	const wrapper = mount(ContrastControls, { global: { provide: { receiver } } });
 	const sliders = wrapper.findAll('input[type=range]');
 	await sliders[0].setValue(-80);
-	expect(receiver.display).toEqual({ minDB: -80, maxDB: -50 });
+	expect(receiver.display).toMatchObject({ minDB: -80, maxDB: -50 });
 	expect(sliders[1].attributes('min')).toBe('-199');
 	await sliders[1].setValue(-40);
-	expect(receiver.display).toEqual({ minDB: -80, maxDB: -40 });
+	expect(receiver.display).toMatchObject({ minDB: -80, maxDB: -40 });
 	expect(sliders[0].attributes('max')).toBe('-1');
 	await sliders[0].setValue(-20);
-	expect(receiver.display).toEqual({ minDB: -41, maxDB: -40 });
+	expect(receiver.display).toMatchObject({ minDB: -41, maxDB: -40 });
 	await sliders[1].setValue(-90);
-	expect(receiver.display).toEqual({ minDB: -41, maxDB: -40 });
+	expect(receiver.display).toMatchObject({ minDB: -41, maxDB: -40 });
 	wrapper.unmount();
 });
 
@@ -88,29 +88,20 @@ it('polls raw levels, clears stale readings and stops polling on unmount', async
 	expect(getRxLevel).toHaveBeenCalledTimes(count);
 });
 
-it('sets contrast only when requested and holds it across signal and gain changes', async () => {
+it('switches auto levels off when a level is set by hand or reset, and never touches the gains', async () => {
 	const receiver = reactive({
-		display: { minDB: -110, maxDB: -50 },
+		display: { minDB: -110, maxDB: -50, autoLevels: true },
 		gains: { LNA: 32, VGA: 22 },
 		running: true,
-		_lastSpectrumData: new Float32Array(1024).fill(-85),
 	});
 	const wrapper = mount(ContrastControls, { global: { provide: { receiver } } });
-	await wrapper.findAll('button')[0].trigger('click');
-	expect(receiver.display).toEqual({ minDB: -91, maxDB: -40 });
-	expect(wrapper.findAll('input[type=range]').every((input) => input.attributes('disabled') === undefined)).toBe(true);
+	const toggle = wrapper.get('input[type=checkbox]');
+	await wrapper.findAll('input[type=range]')[0].setValue(-90);
+	expect(receiver.display).toEqual({ minDB: -90, maxDB: -50, autoLevels: false });
+	await toggle.setValue(true);
+	expect(receiver.display.autoLevels).toBe(true);
+	await wrapper.get('button').trigger('click');
+	expect(receiver.display).toEqual({ ...DEFAULT_SPECTRUM_RANGE, autoLevels: false });
 	expect(receiver.gains).toEqual({ LNA: 32, VGA: 22 });
-	receiver._lastSpectrumData.fill(-65);
-	receiver.gains.VGA = 30;
-	await nextTick();
-	expect(receiver.display).toEqual({ minDB: -91, maxDB: -40 });
-	await wrapper.findAll('button')[0].trigger('click');
-	expect(receiver.display).toEqual({ minDB: -71, maxDB: -20 });
-	receiver.running = false;
-	await nextTick();
-	expect(wrapper.findAll('button')[0].attributes('disabled')).toBeDefined();
-	await wrapper.findAll('button')[1].trigger('click');
-	expect(receiver.display).toEqual(DEFAULT_SPECTRUM_RANGE);
-	expect(receiver.gains).toEqual({ LNA: 32, VGA: 30 });
 	wrapper.unmount();
 });

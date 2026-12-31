@@ -19,6 +19,8 @@ export default defineComponent({
 			<input class="vertical" type="range" min="-200" max="-20" :value="receiver.display.minDB" @input="setFloor" aria-label="Floor level, dB">
 			<output>{{ receiver.display.minDB.toFixed(0) }}</output>
 		</label>
+		<button type="button" class="auto-levels" :class="{ active: receiver.display.autoLevels }" :aria-pressed="receiver.display.autoLevels" @click="receiver.display.autoLevels = !receiver.display.autoLevels"
+			title="Auto levels: keep the strongest signal just below the top and the noise floor just above the bottom. Moving Top or Floor by hand switches this off.">Auto</button>
 		<label title="Waterfall smoothing: averages each new waterfall line with the ones before it. Calms noise; short bursts fade in more slowly.">Smooth
 			<input class="vertical" type="range" min="0" max="95" step="5" :value="smooth" @input="setSmooth" aria-label="Waterfall smoothing">
 			<output>{{ smooth }}%</output>
@@ -63,9 +65,11 @@ export default defineComponent({
 				receiver.applyZoomToEngine();
 			},
 			setTop(event: Event) {
+				receiver.display.autoLevels = false;
 				receiver.display.maxDB = Math.max(value(event), receiver.display.minDB + 5);
 			},
 			setFloor(event: Event) {
+				receiver.display.autoLevels = false;
 				receiver.display.minDB = Math.min(value(event), receiver.display.maxDB - 5);
 			},
 			setSmooth(event: Event) {
