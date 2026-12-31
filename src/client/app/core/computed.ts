@@ -102,6 +102,8 @@ export const computedProperties = {
 /** The band the spectrum covers: the receiver's sample-rate span, or the swept range in sweep mode. */
 function spectrumBand(app: AppInstance) {
 	const plan = app.sweep.active ? app.sweep.plan : null;
+	if (!app.sweep.active && app.sweep.enabled && app.sweepMode() && app.sweep.stopMHz > app.sweep.startMHz)
+		return { baseMin: app.sweep.startMHz, baseSpan: app.sweep.stopMHz - app.sweep.startMHz };
 	if (plan) return { baseMin: plan.startMHz, baseSpan: plan.stopMHz - plan.startMHz };
 	return { baseMin: app.radio.centerFreq - app.radio.sampleRate / 2 / 1e6, baseSpan: app.radio.sampleRate / 1e6 };
 }

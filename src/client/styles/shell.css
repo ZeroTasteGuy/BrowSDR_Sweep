@@ -460,3 +460,57 @@ input[type='range'] {
 	width: 46px;
 	white-space: nowrap;
 }
+
+/* ── Over the picture while the receiver delivers nothing ── */
+.plot-notice {
+	position: absolute;
+	top: 28px;
+	left: 0;
+	right: 0;
+	z-index: 4;
+	width: min(480px, calc(100% - 24px));
+	margin: 0 auto;
+	padding: 12px 14px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--text-main);
+	background: #1c1012;
+	border: 1px solid #5a2323;
+	border-radius: 8px;
+}
+.plot-notice strong {
+	color: var(--bad);
+}
+.plot-notice p {
+	margin: 4px 0 0;
+}
+
+.about-howto {
+	margin: 0;
+	padding-left: 18px;
+}
+.about-howto b {
+	color: var(--text-main);
+}
+.bookmark-dialog:focus {
+	outline: none;
+}
+
+/* Too little height for all sliders, as with a tool open below: scroll them instead of piling them up. */
+.view-sliders {
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+.view-sliders label {
+	flex: 1 0 84px;
+}
+.view-sliders button {
+	flex: none;
+}
+
+/* The name is also under Source; the frequency needs the room more. */
+@media (max-width: 1100px) {
+	.pill-device {
+		display: none;
+	}
+}

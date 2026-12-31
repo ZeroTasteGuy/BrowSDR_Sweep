@@ -80,7 +80,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 			if (this.ws !== ws) return;
 			this.ws = null;
 			this.onNotice?.(
-				'Lost the connection to the BirriaSDR bridge. Check that it is still running and that no other tab has taken over the stick, then add it again.',
+				'Lost the connection to BirriaSweep. Check that it is still running and that no other tab uses the stick, then connect again.',
 				true,
 			);
 		};
@@ -110,7 +110,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	private send(msg: Record<string, unknown>): Promise<void> {
-		if (!this.ws) return Promise.reject(new Error('BirriaSDR bridge disconnected'));
+		if (!this.ws) return Promise.reject(new Error('BirriaSweep disconnected'));
 		this.ws.send(JSON.stringify(msg));
 		return Promise.resolve();
 	}
@@ -124,7 +124,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	getInfo(): Promise<SdrDeviceInfo> {
-		return Promise.resolve({ name: 'BirriaSDR Wi-Fi stick (bridge)', protocol: this.url });
+		return Promise.resolve({ name: 'Wi-Fi stick (MT7921AU)', protocol: this.url });
 	}
 
 	/** Fixed at 40 MS/s. */

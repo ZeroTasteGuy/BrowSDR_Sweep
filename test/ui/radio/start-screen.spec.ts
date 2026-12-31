@@ -46,3 +46,33 @@ it("keeps a newer message up when an older one's time is over", () => {
 	expect(wrapper.vm.snackbar.show).toBe(false);
 	wrapper.unmount();
 });
+
+it('goes back to the last frequency when the stick cannot receive the one typed', async () => {
+	const wrapper = mount(ReceiverView);
+	await wrapper.setData({ showVfos: false, connected: true, deviceCapabilities: stick });
+	wrapper.vm._liveCentreMHz = 5695;
+	wrapper.vm.radio.centerFreq = 3000;
+	await wrapper.vm.retune();
+	expect(wrapper.vm.radio.centerFreq).toBe(5695);
+	expect(wrapper.vm.snackbar.message).toContain('3000');
+	wrapper.unmount();
+});
+
+it("keeps the device's message over the picture while no data arrives", async () => {
+	const wrapper = mount(ReceiverView);
+	await wrapper.setData({ connected: true, running: true, deviceCapabilities: stick });
+	expect(wrapper.find('.plot-notice').exists()).toBe(false);
+	wrapper.vm.onDeviceNotice('Wi-Fi stick: too slow', false);
+	await wrapper.setData({ receptionStalled: true });
+	expect(wrapper.get('.plot-notice').text()).toContain('Wi-Fi stick: too slow');
+	wrapper.unmount();
+});
+
+it('closes dialogs with Escape', async () => {
+	const wrapper = mount(ReceiverView, { attachTo: document.body });
+	await wrapper.setData({ showAbout: true });
+	expect(document.activeElement).toBe(wrapper.get('[role=dialog]').element);
+	await wrapper.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
+	expect(wrapper.vm.showAbout).toBe(false);
+	wrapper.unmount();
+});

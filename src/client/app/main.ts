@@ -313,7 +313,15 @@ function watchSweepSettings(this: AppInstance) {
 	this.$watch(
 		() => this.sweep.enabled,
 		(enabled: boolean) => {
-			if (!enabled) this.sweep.active = false;
+			// A range typed wrong earlier must not leave sweep mode dead.
+			if (enabled && this.sweepError()) Object.assign(this.sweep, { startMHz: 5540, stopMHz: 5960 });
+			if (!enabled || !this.running) this.sweep.active = false;
+			// Stopped: the old picture belongs to the other mode's frequencies.
+			if (this.connected && !this.running) {
+				this.initCanvas();
+				this.clearSweepPeaks();
+				this.sweep.peaks = [];
+			}
 			restart(0);
 		},
 	);
@@ -335,7 +343,8 @@ function watchSweepSettings(this: AppInstance) {
 		() => {
 			showRealRange();
 			this.saveSetting();
-			if (this.sweep.active) restart(0);
+			// With a wrong range, the last good one keeps running until it is corrected.
+			if (this.sweep.active && !(this.sweep.enabled && this.sweepError())) restart(0);
 		},
 	);
 	// A channel that the newly picked set doesn't have can't stay selected.

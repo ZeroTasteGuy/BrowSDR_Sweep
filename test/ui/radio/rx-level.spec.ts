@@ -67,6 +67,7 @@ it('polls raw levels, clears stale readings and stops polling on unmount', async
 	const receiver = reactive({
 		running: true,
 		radio: { sampleRate: 5e6 },
+		autoGain: { enabled: false },
 		remoteMode: 'none',
 		deviceCapabilities: { deviceType: 'hackrf' },
 		gains: {},

@@ -84,11 +84,13 @@ export default defineComponent({
 				focusSpectrumFrequency(receiver, signal.frequencyHz / 1e6);
 			},
 			status: computed(() =>
-				!receiver.running
-					? 'Reception stopped'
-					: receiver.discovery.enabled
-						? 'Discovering across the full receive span'
-						: 'Discovery paused',
+				receiver.sweepMode()
+					? 'Works only in Normal mode. Switch under View on the left.'
+					: !receiver.running
+						? 'Reception stopped'
+						: receiver.discovery.enabled
+							? 'Discovering across the full receive span'
+							: 'Discovery paused',
 			),
 			resolution: computed(() => result.value.binHz || receiver.radio.sampleRate / receiver.radio.fftSize),
 			width: (hz: number) => (hz < 1000 ? `${Math.round(hz)} Hz` : `${(hz / 1000).toFixed(1)} kHz`),

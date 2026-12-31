@@ -44,9 +44,7 @@ export function createAppData() {
 		remoteConnectId: '',
 		recentRemoteIds: [] as string[],
 		remotePeerId: '',
-		snackbar: { show: false, message: '' },
-		/** Why the last connection failed or ended; the start screen shows it until the next attempt. */
-		connectProblem: '',
+		...createMessageState(),
 		audioUnlockPendingId: null as string | null,
 		radio: {
 			centerFreq: 100.0,
@@ -130,6 +128,16 @@ export function createAppData() {
 	};
 }
 
+function createMessageState() {
+	return {
+		snackbar: { show: false, message: '' },
+		/** Why the last connection failed or ended; the start screen shows it until the next attempt. */
+		connectProblem: '',
+		/** The device's last message, shown over the picture while it delivers nothing. */
+		deviceMessage: '',
+	};
+}
+
 function createSweepState() {
 	return {
 		enabled: false,
@@ -144,9 +152,9 @@ function createSweepState() {
 		peakMarkers: true,
 		/** FPV band whose channel centres are drawn; '' for none. */
 		channelBand: 'IMD6C',
-		/** 'every': one waterfall line per sweep. 'slow': 20 lines a second, each the peak of its sweeps. */
 		/** The channel picked for normal mode, in MHz; 0 for a free centre. */
 		liveChannelMHz: 0,
+		/** 'every': one waterfall line per sweep. 'slow': 20 lines a second, each the peak of its sweeps. */
 		waterfallSpeed: 'every' as 'every' | 'slow',
 		rate: 0,
 		plan: null as SweepPlan | null,

@@ -16,7 +16,7 @@ export default defineComponent({
 			if (r.remoteMode !== 'none')
 				list.push({ id: 'remote', text: r.remoteMode === 'host' ? 'sharing' : 'remote', tone: 'warn', title: r.remoteStatus || 'Remote' });
 			if (!r.connected) list.push({ id: 'device', text: 'no SDR', tone: 'bad', title: 'Add an SDR from the Source section' });
-			else list.push({ id: 'device', text: r.info.boardName || 'SDR', tone: 'good', title: 'Connected device' });
+			else list.push({ id: 'device', text: r.info.boardName || 'SDR', tone: 'good pill-device', title: 'Connected device' });
 			if (r.connected) {
 				list.push(
 					r.running && r.receptionStalled

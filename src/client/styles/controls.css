@@ -424,7 +424,9 @@ canvas {
 
 .snackbar {
 	position: fixed;
-	bottom: -50px;
+	/* Below the edge by its own height, so a long message doesn't peek in. */
+	bottom: 0;
+	visibility: hidden;
 	left: 50%;
 	transform: translateX(-50%);
 	background: #323232;
@@ -432,11 +434,14 @@ canvas {
 	padding: 12px 24px;
 	border-radius: 4px;
 	font-size: 14px;
-	transition: bottom 0.3s ease;
+	transition:
+		bottom 0.3s ease,
+		visibility 0.3s;
 	z-index: 1000;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 .snackbar.show {
+	visibility: visible;
 	bottom: 24px;
 }
 .contrast-controls {

@@ -25,6 +25,7 @@ describe('signal discovery lifecycle', () => {
 			showVfos: true,
 			connected: true,
 			running: true,
+			sweepMode: () => false,
 			validateAndApplyVfoFreq: vi.fn(),
 			isFreqInBandwidth: () => true,
 			scrollSelectedVfoIntoView: vi.fn(),

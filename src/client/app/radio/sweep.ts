@@ -120,8 +120,7 @@ export const sweepMethods = {
 	/** One line under the mode buttons: what this mode shows and what it is good for. */
 	viewHint(this: AppInstance) {
 		if (this.sweep.enabled) return 'Scans the whole range over and over. Best for seeing all pilots at once.';
-		if (this.deviceCapabilities?.deviceType === 'birria' && !this.fastLiveView())
-			return 'Slower picture while sharing, Signal Discovery or a frequency shift is on.';
+		if (this.deviceCapabilities?.deviceType === 'birria' && !this.fastLiveView()) return `Slower picture, because ${slowReason(this)}.`;
 		return `Stays on ${this.radio.sampleRate / 1e6} MHz around one frequency. Best for watching one signal closely.`;
 	},
 	/** Normal mode on the stick doesn't sweep; it delivers waterfall lines. */
@@ -172,11 +171,16 @@ export const sweepMethods = {
 	},
 	/** Tune live receive to the current centre frequency. */
 	async retune(this: AppInstance) {
-		if (!this.running || !this.backend) return;
 		const { centerFreq, frequencyShift } = this.radio;
-		if (!this.fastLiveView()) await this.backend.setFrequency(centerFreq, frequencyShift);
-		else if (birriaCanTune(centerFreq)) await this.restartReception();
-		else this.showMsg(`The Wi-Fi stick can't receive ${centerFreq} MHz.`);
+		if (this.fastLiveView() && !birriaCanTune(centerFreq)) {
+			// The picture stays where it was, so the number has to go back to it.
+			this.radio.centerFreq = this._liveCentreMHz ?? 5800;
+			this.showMsg(`The Wi-Fi stick can't receive ${centerFreq || 0} MHz, only 2156–2610 and 4000–7250 MHz.`);
+			return;
+		}
+		if (!this.running || !this.backend) return;
+		if (this.fastLiveView()) await this.restartReception();
+		else await this.backend.setFrequency(centerFreq, frequencyShift);
 	},
 	/** Stop and start again with the current settings. Requests wait for each other, so the last settings always apply. */
 	restartReception(this: AppInstance) {
@@ -196,6 +200,7 @@ export const sweepMethods = {
 			return;
 		}
 		const request = this.fastLiveView() ? liveRequest(this) : sweepRequest(this);
+		if (this.fastLiveView()) this._liveCentreMHz = this.radio.centerFreq;
 		try {
 			this.sweep.plan = planDeviceSweep(this.deviceCapabilities?.deviceType, request);
 		} catch (error) {
@@ -238,6 +243,13 @@ const ALL_PRESETS = [...SWEEP_PRESETS, ...STICK_PRESETS];
 const ZOOM_HISTORY_LIMIT = 20;
 /** Same limit as the mouse wheel. */
 const MAX_ZOOM = 100;
+
+/** What keeps the stick from its fast view, and where to change it. */
+function slowReason(app: AppInstance) {
+	if (app.discovery.enabled) return 'Signal Discovery is on (Tools, top right)';
+	if (app.radio.frequencyShift) return 'a frequency shift is set (under Gain and radio)';
+	return 'the receiver is shared';
+}
 
 function sweepRequest(app: AppInstance) {
 	return { startMHz: app.sweep.startMHz, stopMHz: app.sweep.stopMHz, binWidthHz: app.sweep.binWidthKHz * 1e3 };

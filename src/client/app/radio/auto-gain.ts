@@ -273,7 +273,8 @@ function isFresh(level: RxLevel | null, after: number): level is RxLevel {
 
 /** Bridges from before auto gain never report a level. */
 function reportSilentBridge(app: AppInstance, since: number) {
-	if (Date.now() - since > 8000) app.autoGain.status = 'No level from the BirriaSDR bridge; it may be too old for auto gain';
+	if (app.receptionStalled) app.autoGain.status = 'Waiting for data from the stick';
+	else if (Date.now() - since > 8000) app.autoGain.status = 'No level from BirriaSweep; it may be too old for auto gain';
 }
 
 function gainNames(app: AppInstance) {

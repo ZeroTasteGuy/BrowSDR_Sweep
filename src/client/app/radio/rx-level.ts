@@ -11,7 +11,7 @@ export default defineComponent({
 				<div class="rx-level-fill" :class="zone" :style="{ width: barWidth + '%' }"></div>
 				<div class="rx-level-limit" title="Overload line, -3 dBFS"></div>
 			</div>
-			<div :class="{ 'rx-level-warning': overloaded }">{{ overloaded ? 'Overload: reduce gain' : 'Peak ' + level.peakDbfs.toFixed(0) + ' dBFS · RMS ' + level.rmsDbfs.toFixed(0) + ' dBFS' }}</div>
+			<div :class="{ 'rx-level-warning': overloaded }">{{ overloaded ? (receiver.autoGain.enabled ? 'Overload · auto gain lowers it if it lasts' : 'Overload: reduce gain') : 'Peak ' + level.peakDbfs.toFixed(0) + ' dBFS · RMS ' + level.rmsDbfs.toFixed(0) + ' dBFS' }}</div>
 		</template>
 		<div v-else>{{ receiver.running ? 'RX level: waiting for samples' : 'RX level: reception stopped' }}</div>
 	</div>`,

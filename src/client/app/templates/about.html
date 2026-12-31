@@ -5,10 +5,19 @@
 			<span class="about-tagline">Browser-based Software Defined Radio</span>
 		</template>
 
-		<p class="about-intro">
+		<p class="about-intro" v-if="showVfos">
 			A blazing-fast, zero-install SDR receiver that runs entirely in your browser.
 			Connect a USB SDR device or join a shared remote session and start listening instantly.
 		</p>
+		<ul class="about-intro about-howto" v-else>
+			<li><b>Connect</b> a Wi-Fi stick or HackRF from the start screen. Reception starts by itself.</li>
+			<li><b>Sweep</b> shows a whole band at once, to see which channels are in use.</li>
+			<li><b>Normal</b> stays on one frequency, to look at one signal closely. Pick a channel under Preset, Single channel.</li>
+			<li><b>Upper half:</b> signal strength now. <b>Lower half:</b> the same over time, newest at the top.</li>
+			<li><b>Zoom</b> by dragging across a signal, with the mouse wheel or by pinching. Show all goes back.</li>
+			<li><b>Numbered markers</b> are the strongest signals; the same numbers are listed under View. Dashed lines are the channels of the chosen set.</li>
+			<li><b>Leave Auto gain and Auto levels on</b> unless you want to compare signal strengths.</li>
+		</ul>
 
 		<div class="about-features-grid">
 
@@ -18,11 +27,11 @@
 				</div>
 				<div class="about-feature-content">
 					<div class="about-feature-title">WebUSB — Zero Install</div>
-					<div class="about-feature-desc">Connects directly to HackRF and RTL-SDR hardware via WebUSB. No drivers, no software, no plugins — just open the browser and go.</div>
+					<div class="about-feature-desc">Connects directly to HackRF and RTL-SDR hardware via WebUSB in Chrome or Edge. The Wi-Fi stick needs BirriaSweep running on this computer.</div>
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
 				</div>
@@ -38,11 +47,11 @@
 				</div>
 				<div class="about-feature-content">
 					<div class="about-feature-title">Remote SDR Sharing</div>
-					<div class="about-feature-desc">Share your SDR with remote listeners via WebRTC. Clients connect with a share link. Host can lock settings and manage connected clients.</div>
+					<div class="about-feature-desc">Share your SDR with others via WebRTC. Clients connect with a share link. Host can lock settings and manage connected clients.</div>
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 15c1.66 0 3-1.34 3-3V6c0-1.66-1.34-3-3-3S9 4.34 9 6v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V6zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
 				</div>
@@ -52,7 +61,7 @@
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99l1.5 1.5z"/></svg>
 				</div>
@@ -62,7 +71,7 @@
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-3 12H7v-2h10v2zm0-3H7V9h10v2zm0-3H7V6h10v2z"/></svg>
 				</div>
@@ -72,7 +81,7 @@
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
 				</div>
@@ -98,11 +107,11 @@
 				</div>
 				<div class="about-feature-content">
 					<div class="about-feature-title">Bookmarks</div>
-					<div class="about-feature-desc">Save individual frequencies or full multi-VFO group presets. Organize by 15+ categories, search, and import/export as JSON.</div>
+					<div class="about-feature-desc">{{ showVfos ? 'Save individual frequencies or full multi-VFO group presets.' : 'Save frequencies you use often.' }} Organize by 15+ categories, search, and import/export as JSON.</div>
 				</div>
 			</div>
 
-			<div class="about-feature-card">
+			<div class="about-feature-card" v-if="showVfos">
 				<div class="about-feature-icon">
 						<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.9 5c-.17 0-.32.09-.41.23l-.07.15-5.18 11.65c-.16.29-.26.61-.26.96 0 1.11.9 2.01 2.01 2.01.96 0 1.77-.68 1.96-1.59l.01-.03L15.85 13h4.15c.55 0 1-.45 1-1s-.45-1-1-1h-4.15l.48-2h3.67c.55 0 1-.45 1-1s-.45-1-1-1H16.3l.79-1.77c.09-.21.14-.43.14-.66 0-.83-.67-1.5-1.5-1.5z"/><path fill="currentColor" d="M9.5 5c-.83 0-1.5.67-1.5 1.5 0 .23.05.45.14.66L8.93 9H5.5a1 1 0 0 0 0 2h3.73l-.48 2H5.5a1 1 0 0 0 0 2h2.96L7.57 18l-.01.03c-.19.91-1 1.59-1.96 1.59-1.11 0-2.01-.9-2.01-2.01 0-.35.1-.67.26-.96L9.03 5.38C8.94 5.24 8.79 5.15 8.63 5h.87z"/></svg>
 				</div>

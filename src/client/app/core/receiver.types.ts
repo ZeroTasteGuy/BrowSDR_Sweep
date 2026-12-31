@@ -93,6 +93,9 @@ export interface ReceiverInternals {
 	_connectingDevice?: boolean;
 	_playChanging?: boolean;
 	_restarting?: Promise<void>;
+	/** Where normal mode on the Wi-Fi stick last received. */
+	_liveCentreMHz?: number;
+	_deviceMessageAt?: number;
 	_snackbarTimer?: ReturnType<typeof setTimeout>;
 	_disconnecting?: boolean;
 	_applyingSync?: boolean;

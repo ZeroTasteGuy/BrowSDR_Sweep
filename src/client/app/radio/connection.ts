@@ -131,7 +131,7 @@ export const connectionMethods = {
 		this.info.device = null;
 		if ((kind === 'mock' && !import.meta.env.DEV) || !this.backend) return;
 		this._initAudioCtx(); // create AudioContext within user gesture
-		const label = kind === 'mock' ? 'Mock SDR' : 'BirriaSDR bridge';
+		const label = kind === 'mock' ? 'Mock SDR' : 'the Wi-Fi stick';
 		this.connectProblem = '';
 		this.showMsg(`Connecting ${label}...`);
 		try {
@@ -140,9 +140,14 @@ export const connectionMethods = {
 				this.connected = true;
 				await this.backend.setNoticeCallback(Comlink.proxy((message: string, lost: boolean) => this.onDeviceNotice(message, lost)));
 				this.receptionStalled = false;
+				this.deviceMessage = '';
 				await this.backend.setReceivingCallback(
 					Comlink.proxy((receiving: boolean) => {
 						this.receptionStalled = !receiving;
+						// An old message says nothing about this interruption.
+						if (receiving || Date.now() - (this._deviceMessageAt ?? 0) > 15000) this.deviceMessage = '';
+						// The same words now stand over the picture.
+						if (this.snackbar.message === this.deviceMessage) this.snackbar.show = false;
 					}),
 				);
 				const info = await this.backend.info();
@@ -176,7 +181,12 @@ export const connectionMethods = {
 	/** Show a device's own message; a lost connection also ends reception instead of leaving a frozen picture. */
 	onDeviceNotice(this: AppInstance, message: string, lost: boolean) {
 		if (lost) reportProblem(this, message);
-		else this.showMsg(message);
+		else {
+			// Without data it stays over the picture, see the plot notice; otherwise a passing message will do.
+			this.deviceMessage = message;
+			this._deviceMessageAt = Date.now();
+			if (!this.receptionStalled) this.showMsg(message);
+		}
 		if (!lost) return;
 		(async () => {
 			if (this.running) await this.togglePlay();

@@ -13,6 +13,10 @@
 				<div class="big-freq" title="Sweep mode shows this whole range">{{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }}<span class="big-freq-unit">MHz</span></div>
 				<div class="freq-span">Sweep &middot; {{ (sweep.plan.binWidthHz / 1000).toFixed(0) }} kHz bins</div>
 			</template>
+			<template v-else-if="sweepMode()">
+				<div class="big-freq">{{ sweep.startMHz }}&ndash;{{ sweep.stopMHz }}<span class="big-freq-unit">MHz</span></div>
+				<div class="freq-span">Sweep</div>
+			</template>
 			<template v-else-if="!showVfos">
 				<div class="big-freq" title="Centre frequency">{{ Number(radio.centerFreq).toFixed(3) }}<span class="big-freq-unit">MHz</span></div>
 				<div class="freq-span">{{ (radio.sampleRate / 1e6).toFixed(0) }} MSPS &middot; {{ minFreq.toFixed(1) }}&ndash;{{ maxFreq.toFixed(1) }} MHz</div>
@@ -113,7 +117,7 @@
 								<option value="" disabled>Custom range</option>
 								<option v-for="preset in sweepPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
 							</template>
-							<option v-else value="" :disabled="!fastLiveView()">{{ fastLiveView() ? 'Free centre' : 'Custom centre' }}</option>
+							<option v-else value="" :disabled="!fastLiveView()">Free centre</option>
 							<option value="channel" :disabled="!channelSet()">{{ channelSet() ? 'Single channel' : 'Single channel (pick a channel set first)' }}</option>
 						</UiSelect>
 					</UiFormRow>
@@ -137,7 +141,7 @@
 						</UiFormRow>
 					</template>
 					<template v-if="sweep.enabled || fastLiveView()">
-						<p v-if="sweep.enabled && sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}</p>
+						<p v-if="sweep.enabled && sweepError()" class="sweep-note sweep-error" role="alert">{{ sweepError() }}<template v-if="running && sweep.plan"> The picture still shows {{ sweep.plan.startMHz }}&ndash;{{ sweep.plan.stopMHz }} MHz.</template></p>
 						<UiFormRow>
 							<UiCheckbox variant="native" v-model="sweep.peakMarkers" label="Mark strongest signals" style="flex:1"></UiCheckbox>
 						</UiFormRow>
@@ -177,7 +181,7 @@
 				</UiPanel>
 
 				<UiPanel label="Gain and radio" :disabled="!connected" v-model:collapsed="collapsedPanels['radio']">
-					<UiFormRow label="Center" v-if="!sweepAvailable()">
+					<UiFormRow label="Centre" v-if="!sweepAvailable()">
 						<UiInputGroup unit="MHz">
 							<UiInput type="number" v-model.number="radio.centerFreq" step="0.1" title="Center Frequency (MHz)" :disabled="autoGain.active || (remoteMode === 'client' && locks.centerFreq)"></UiInput>
 						</UiInputGroup>
@@ -452,6 +456,10 @@
 				</div>
 			</div>
 			<StartScreen v-if="!connected && remoteMode === 'none'" />
+			<div v-if="connected && running && receptionStalled" class="plot-notice" role="alert">
+				<strong>No data from the receiver</strong>
+				<p>{{ deviceMessage || 'Check that it is plugged in fully. The picture goes on by itself once data arrives.' }}</p>
+			</div>
 			<div class="plot-splitter" role="separator" aria-orientation="horizontal" aria-label="Resize spectrum and waterfall" title="Drag to resize the spectrum and waterfall" :style="{ top: display.spectrumSplit + '%' }" @pointerdown="startSplitDrag"></div>
 			<div class="waterfall-container">
 				<canvas :id="receiverId + '-waterfall'" ref="waterfall"></canvas>

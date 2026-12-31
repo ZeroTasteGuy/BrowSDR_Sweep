@@ -1,4 +1,10 @@
-import { defineComponent, h, type PropType } from 'vue';
+import { defineComponent, h, type PropType, type VNode } from 'vue';
+
+/** Keyboard focus moves into the dialog, unless something in it already has it, so that Escape works. */
+function focusDialog(node: VNode) {
+	const element = node.el as HTMLElement;
+	if (!element.contains(document.activeElement)) element.focus({ preventScroll: true });
+}
 
 export const dialogVariants = {
 	default: '',
@@ -43,6 +49,11 @@ export default defineComponent({
 									role: 'dialog',
 									'aria-modal': 'true',
 									'aria-label': props.title,
+									tabindex: -1,
+									onVnodeMounted: focusDialog,
+									onKeydown: (event: KeyboardEvent) => {
+										if (props.dismissible && event.key === 'Escape') emit('close');
+									},
 								},
 								[
 									h('div', { class: ['bookmark-dialog-title', props.titleClass] }, slots.title?.() ?? props.title),
