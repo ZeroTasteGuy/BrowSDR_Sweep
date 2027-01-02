@@ -148,7 +148,10 @@ export const sweepMethods = {
 	/** Normal mode on the stick doesn't sweep; it delivers waterfall lines. */
 	sweepRateText(this: AppInstance) {
 		if (this.receptionStalled) return 'no data';
-		return `${this.sweep.rate.toFixed(this.sweep.rate < 100 ? 1 : 0)} ${this.sweep.enabled && !this.viewer ? 'sweeps/s' : 'lines/s'}`;
+		const { rate, enabled } = this.sweep;
+		// Nothing counted yet.
+		const count = rate ? rate.toFixed(rate < 100 ? 1 : 0) : '–';
+		return `${count} ${enabled && !this.viewer ? 'sweeps/s' : 'lines/s'}`;
 	},
 	/** Bin width choices for the dropdown, in kHz. */
 	sweepBinWidthOptions() {

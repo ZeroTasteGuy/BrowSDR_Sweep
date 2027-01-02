@@ -23,10 +23,10 @@ it('switches between Normal and Sweep, and a bookmark goes back to Normal', asyn
 	await wrapper.setData({ showVfos: false, connected: true, deviceCapabilities: stick });
 	const mode = (label: string) => wrapper.findAll('.view-mode button').find((button) => button.text() === label)!;
 	expect(mode('Normal').attributes('aria-pressed')).toBe('true');
-	expect(wrapper.vm.sweepRateText()).toBe('0.0 lines/s');
+	expect(wrapper.vm.sweepRateText()).toBe('– lines/s');
 	await mode('Sweep').trigger('click');
 	expect(wrapper.vm.sweep.enabled).toBe(true);
-	expect(wrapper.vm.sweepRateText()).toBe('0.0 sweeps/s');
+	expect(wrapper.vm.sweepRateText()).toBe('– sweeps/s');
 	await wrapper.setData({ bookmarks: [{ id: 'a', name: 'R1', type: 'group', centerFreq: 5658, vfos: [] }] });
 	await wrapper.vm.jumpToBookmark(0);
 	expect(wrapper.vm.sweep.enabled).toBe(false);
