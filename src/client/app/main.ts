@@ -41,6 +41,7 @@ import { adsbMethods } from './decoders/adsb';
 import { rtl433Methods } from './decoders/rtl433';
 import HeaderTools from './workspace/receiver-tools';
 import HeaderStatus from './core/header-status';
+import ThemeToggle, { restoreTheme } from './core/theme-toggle';
 import ViewSliders from './display/view-sliders';
 import StartScreen from '@/app/radio/start-screen';
 import DiscoveryPanel from './discovery/panel';
@@ -48,6 +49,7 @@ import * as uiComponents from '@/ui';
 import { coreCapabilityIssues } from '@/platform/browser-capabilities';
 import { setUpServiceWorker } from '@/platform/service-worker';
 
+restoreTheme();
 setUpServiceWorker().catch((error: unknown) => console.error(error));
 
 const Receiver = {
@@ -65,6 +67,7 @@ const Receiver = {
 		AcarsPanel,
 		HeaderTools,
 		HeaderStatus,
+		ThemeToggle,
 		ViewSliders,
 		StartScreen,
 		DiscoveryPanel,

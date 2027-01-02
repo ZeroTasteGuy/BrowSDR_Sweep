@@ -6,7 +6,7 @@ import { UiButton } from '@/ui';
 export default defineComponent({
 	name: 'StartScreen',
 	components: { UiButton },
-	template: `<section class="start-screen" aria-label="Connect a receiver">
+	template: `<div class="start-stage"><div class="start-wordmark" aria-hidden="true"><span>Brow</span>SDR</div><section class="start-screen" aria-label="Connect a receiver">
 		<h2>Connect a receiver</h2>
 		<p v-if="receiver.connectProblem" class="start-problem" role="alert">{{ receiver.connectProblem }}</p>
 		<UiButton variant="device" @click="receiver.connectBirria()">
@@ -21,7 +21,7 @@ export default defineComponent({
 			<span class="device-picker-name">Someone else's receiver</span>
 			<span class="device-picker-meta">Over the internet, with a link they share.</span>
 		</UiButton>
-	</section>`,
+	</section></div>`,
 	setup() {
 		const receiver = inject<AppInstance>('receiver');
 		if (!receiver) throw new Error('StartScreen requires a receiver');

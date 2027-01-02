@@ -1,0 +1,659 @@
+/* ========================================
+   CONCEPT: the look of maxd.ax.
+   Loaded last. Colours, radii, the section markers, the timing chip and the hexagons come from the site's
+   custom.css. Panels are solid instead of blurred glass, because blur costs frames on a Raspberry Pi.
+   ======================================== */
+
+:root,
+/* The picture stays dark in light mode. */
+[data-theme='light'] .fft-container,
+[data-theme='light'] .waterfall-container,
+[data-theme='light'] .plot-notice,
+[data-theme='light'] .discovery-panel {
+	--bg-dark: #141416;
+	--bg-panel: #1c1c20;
+	--bg-header: #1e1e22;
+	--bg-raised: #27272b;
+	--bg-input: #141416;
+	--text-main: #e7e7ea;
+	--text-muted: #9a9aa3;
+	--text-dim: #9a9aa3;
+	--accent: #ef5b5b;
+	--accent-hover: #f27676;
+	--accent-soft: rgba(239, 91, 91, 0.2);
+	--accent-red: var(--bad);
+	--on-accent: #1a0606;
+	--good: #69db7c;
+	--warn: #ffcb36;
+	/* Orange, as in the IMD calculator, so a fault doesn't look like the accent. */
+	--bad: #ff9a52;
+	--border: #2a2a30;
+	--btn-bg: #27272b;
+	--btn-hover: #323237;
+	--card-shadow: 0 12px 20px -8px rgba(0, 0, 0, 0.45);
+	--radius: 16px;
+	color-scheme: dark;
+}
+
+[data-theme='light'] {
+	--bg-dark: #f5f5f6;
+	--bg-panel: #ffffff;
+	--bg-header: #ffffff;
+	--bg-raised: #f0f0f2;
+	--bg-input: #f5f5f6;
+	--text-main: #1c1e21;
+	--text-muted: #61616b;
+	--text-dim: #61616b;
+	--accent: #b8262b;
+	--accent-hover: #a62227;
+	--accent-soft: rgba(184, 38, 43, 0.12);
+	--on-accent: #ffffff;
+	--good: #2b8a3e;
+	--warn: #8f6200;
+	--bad: #c2470a;
+	--border: #e2e2e6;
+	--btn-bg: #f0f0f2;
+	--btn-hover: #e2e2e6;
+	--card-shadow: 0 12px 20px -8px rgba(0, 0, 0, 0.14);
+	color-scheme: light;
+}
+
+body {
+	font-family:
+		Inter,
+		ui-sans-serif,
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		'Helvetica Neue',
+		Arial,
+		sans-serif;
+}
+button,
+select,
+input {
+	font-family: inherit;
+}
+* {
+	scrollbar-color: var(--btn-hover) transparent;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+	background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+	background-color: var(--btn-hover);
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* ── Floating cards on the page colour ── */
+.receiver-app {
+	gap: 10px;
+	padding: 10px;
+}
+.top-bar {
+	height: 54px;
+	padding: 0 14px 0 8px;
+	background: var(--bg-header);
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	box-shadow: var(--card-shadow);
+}
+.main-layout {
+	gap: 10px;
+	min-height: 0;
+	overflow: visible;
+}
+.plot {
+	gap: 10px;
+}
+.plot > .workspace {
+	overflow: hidden;
+	background: #0c0c0e;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--card-shadow);
+}
+.view-sliders {
+	width: 54px;
+	padding: 10px 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--card-shadow);
+}
+
+/* ── Header ── */
+.sidebar-toggle,
+.run-btn {
+	height: 38px;
+	border: 0;
+	border-radius: 999px;
+}
+.sidebar-toggle {
+	width: 38px;
+	padding: 0;
+	background: transparent;
+}
+.run-btn {
+	width: 46px;
+}
+.run-btn:not(:disabled):not(.active),
+.run-btn.active {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.run-btn:hover:not(:disabled) {
+	background: var(--accent-hover);
+}
+.sidebar-toggle:hover:not(:disabled),
+.top-controls .icon-btn:hover:not(:disabled) {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+.top-controls .icon-btn {
+	min-width: 34px;
+	min-height: 34px;
+	padding: 6px 8px;
+	border-radius: 999px;
+}
+
+/* The range as a lap-timer chip, like the race totals on the homepage. */
+.vfo-displays:has(.big-freq) {
+	align-items: center;
+}
+.big-freq {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 7px 14px;
+	font-size: 21px;
+	font-weight: 800;
+	letter-spacing: 0;
+	color: var(--accent);
+	background: var(--bg-raised);
+	border-radius: 11px;
+}
+.big-freq-unit {
+	margin: 0;
+	font:
+		700 11px/1 Inter,
+		system-ui,
+		sans-serif;
+	letter-spacing: 0.08em;
+	color: var(--text-muted);
+}
+.pill,
+.pill.good,
+.pill.warn,
+.pill.bad {
+	padding: 4px 11px;
+	font-weight: 500;
+	color: var(--text-main);
+	border-color: transparent;
+}
+.pill::before {
+	content: '';
+	flex: none;
+	width: 7px;
+	height: 7px;
+	margin-right: 7px;
+	border-radius: 50%;
+	background: var(--text-muted);
+}
+.pill.good::before {
+	background: var(--good);
+}
+.pill.warn::before {
+	background: var(--warn);
+}
+.pill.bad {
+	color: var(--bad);
+}
+.pill.bad::before {
+	background: var(--bad);
+}
+.ui-menu-list {
+	border-radius: 12px;
+	box-shadow: var(--card-shadow);
+}
+
+/* ── Sidebar: one card per section, titled with the site's race gate and racing line ── */
+.sidebar {
+	background: transparent;
+	border: 0;
+	gap: 10px;
+	overflow: visible;
+}
+.sidebar-scroll {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	border-radius: var(--radius);
+}
+.sidebar-scroll > .panel {
+	flex: none;
+	overflow: hidden;
+	background: var(--bg-panel);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+}
+.sidebar-scroll > .panel > .panel-header {
+	gap: 9px;
+	padding: 12px 14px;
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: 0;
+	color: var(--accent);
+}
+.sidebar-scroll > .panel > .panel-header:hover {
+	color: var(--accent);
+}
+.sidebar-scroll > .panel > .panel-header:focus-visible {
+	outline-offset: -3px;
+	border-radius: var(--radius);
+}
+.sidebar-scroll > .panel > .panel-header::before {
+	content: '';
+	order: -2;
+	flex: none;
+	width: 9px;
+	height: 13px;
+	border: 2px solid currentColor;
+	border-radius: 5px;
+	transform: skewX(-12deg);
+}
+.sidebar-scroll > .panel > .panel-header::after {
+	content: '';
+	flex: 1;
+	height: 2px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, currentColor, transparent 80%);
+	opacity: 0.35;
+}
+.sidebar-scroll > .panel > .panel-header > .panel-chevron {
+	order: 1;
+	color: var(--text-muted);
+}
+.sidebar-scroll > .panel > .panel-body {
+	padding: 2px 14px 16px;
+}
+.panel-body .panel {
+	border-color: transparent;
+	border-radius: 10px;
+	background: var(--bg-raised);
+}
+.panel-body .radio-advanced .input-group,
+.panel-body .radio-advanced select {
+	background: var(--bg-panel);
+}
+.sidebar-footer {
+	padding: 6px 8px;
+	background: var(--bg-panel);
+	border: 1px solid var(--border);
+	border-radius: 999px;
+}
+.sidebar-about-btn {
+	border-radius: 999px;
+}
+.sidebar-footer .icon-btn {
+	border-radius: 999px;
+	color: var(--text-muted);
+}
+.sidebar-footer .icon-btn:hover:not(:disabled) {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+.theme-toggle {
+	padding: 6px;
+}
+.sidebar-about-btn span {
+	font-weight: 700;
+}
+
+/* ── Controls ── */
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--accent);
+}
+.input-group,
+select,
+.spin-group {
+	border-radius: 9px;
+}
+.input-group input,
+select {
+	color: var(--text-main);
+}
+.btn {
+	border-color: transparent;
+	border-radius: 999px;
+	font-weight: 600;
+}
+.btn:hover:not(:disabled) {
+	border-color: var(--accent);
+}
+.btn-primary,
+.btn-primary:hover:not(:disabled) {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
+}
+.btn-primary:hover:not(:disabled) {
+	background: var(--accent-hover);
+}
+.view-mode .active,
+.auto-gain-presets > .btn.active,
+.view-sliders .auto-levels.active {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+/* Normal and Sweep are one switch. */
+.view-mode {
+	gap: 4px;
+	padding: 4px;
+	background: var(--bg-raised);
+	border-radius: 999px;
+}
+.view-mode .btn {
+	background: transparent;
+	color: var(--text-muted);
+}
+.view-mode .btn:hover:not(:disabled) {
+	border-color: transparent;
+	color: var(--accent);
+}
+.view-mode .btn.active,
+.view-mode .btn.active:hover:not(:disabled) {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.auto-gain-presets > .btn {
+	padding-inline: 6px;
+}
+.checkmark {
+	background-color: var(--bg-input);
+	border-color: var(--text-muted);
+	border-radius: 5px;
+	box-shadow: none;
+}
+.custom-checkbox:hover input ~ .checkmark {
+	background-color: var(--btn-hover);
+}
+.custom-checkbox input:checked ~ .checkmark {
+	background-color: var(--accent);
+	border-color: var(--accent);
+}
+.custom-checkbox .checkmark:after {
+	left: 4px;
+	top: 0;
+	border-color: var(--on-accent);
+}
+.full-checkbox-row .custom-checkbox {
+	color: var(--text-main);
+}
+.custom-checkbox input:focus-visible ~ .checkmark {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.view-sliders .smooth-axes,
+.view-sliders .auto-levels {
+	padding: 4px 0;
+	border-color: transparent;
+	border-radius: 999px;
+}
+.rx-level-fill.green {
+	background: var(--good);
+}
+.rx-level-fill.amber {
+	background: var(--warn);
+}
+
+/* Strongest signals: the numbered red markers from the site's guides, the same as on the spectrum. */
+.sweep-peaks {
+	padding: 0;
+	list-style: none;
+	counter-reset: peak;
+	font-size: 12px;
+	color: var(--text-main);
+}
+.sweep-peaks li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 23px;
+	counter-increment: peak;
+}
+.sweep-peaks li::before {
+	content: counter(peak);
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 17px;
+	height: 17px;
+	border-radius: 50%;
+	background: #d92b2b;
+	color: #fff;
+	font:
+		700 11px/1 Inter,
+		system-ui,
+		sans-serif;
+}
+.sweep-range-display,
+.dsp-stats-overlay b,
+.dsp-stats-toggle,
+.discovery-selection strong {
+	color: var(--accent);
+}
+.discovery-list tr.selected {
+	background: var(--accent-soft);
+}
+
+/* ── Bookmarks ── */
+.bookmark-toolbar {
+	padding: 2px 14px 10px;
+	background: transparent;
+}
+.bm-search-input,
+.bookmark-dialog-input,
+.bm-edit-input,
+.bm-edit-select {
+	background: var(--bg-input);
+	border-radius: 9px;
+}
+.bookmark-save-btn,
+.bm-io-btn {
+	border-radius: 999px;
+}
+.bm-io-btn,
+.bm-io-btn:hover:not(:disabled) {
+	background: var(--btn-bg);
+	color: var(--text-main);
+}
+.bm-type-freq,
+.bm-type-group,
+.bm-type-group:hover:not(:disabled) {
+	background: var(--accent-soft);
+	border-color: transparent;
+	color: var(--accent);
+}
+.bookmark-cat-header,
+.bookmark-cat-header:hover,
+.bm-group-header-group {
+	background: var(--bg-raised);
+	color: var(--text-muted);
+}
+.bm-import-choice {
+	background: var(--bg-raised);
+	border-radius: 10px;
+}
+
+/* ── Plot ── */
+.tick {
+	background: rgba(12, 12, 14, 0.8);
+	color: #b4b4bc;
+}
+.hover-tick {
+	color: #fff;
+	background: rgba(12, 12, 14, 0.9);
+}
+.sweep-selection {
+	background: rgba(239, 91, 91, 0.16);
+	border-color: #ef5b5b;
+}
+.sweep-selection-label {
+	border-color: #ef5b5b;
+	border-radius: 9px;
+}
+.plot-splitter:hover {
+	background: linear-gradient(transparent 4px, var(--accent) 4px, var(--accent) 6px, transparent 6px);
+}
+.start-screen .start-problem,
+.plot-notice {
+	background: #2a1d14;
+	border-color: #6b4020;
+	border-radius: 12px;
+}
+
+/* ── Start screen ── */
+.plot > .workspace:has(.start-stage) {
+	background: var(--bg-dark);
+}
+.start-stage {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 16px;
+	overflow-y: auto;
+	background: var(--bg-dark);
+}
+.start-stage::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: url('./hex.svg') top center / cover no-repeat;
+	opacity: 0.55;
+	-webkit-mask-image: linear-gradient(#000 40%, transparent);
+	mask-image: linear-gradient(#000 40%, transparent);
+}
+.start-wordmark {
+	position: relative;
+	margin-top: auto;
+	font-size: clamp(3rem, 9vw, 6rem);
+	font-weight: 900;
+	font-style: italic;
+	letter-spacing: -0.02em;
+	line-height: 1.1;
+	color: var(--text-main);
+}
+.start-wordmark span {
+	color: var(--accent);
+}
+.start-stage .start-screen {
+	position: relative;
+	inset: auto;
+	flex: none;
+	width: min(460px, 100%);
+	max-height: none;
+	margin: 22px 0 auto;
+	padding: 20px;
+	border-radius: var(--radius);
+	box-shadow: var(--card-shadow);
+	overflow: visible;
+}
+.start-screen h2 {
+	font-size: 20px;
+	font-weight: 700;
+	text-align: center;
+	color: var(--accent);
+}
+.start-screen button,
+.start-screen button:last-child {
+	padding: 12px 16px;
+	border-color: transparent;
+	border-radius: 12px;
+	transition:
+		transform 0.2s ease,
+		border-color 0.2s ease;
+}
+.start-screen button:hover {
+	transform: translateY(-2px);
+	background: var(--btn-hover);
+}
+.device-picker-name {
+	font-size: 14px;
+	color: var(--text-main);
+}
+.device-picker-meta {
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+/* ── Dialogs and messages ── */
+.bookmark-dialog {
+	border-radius: var(--radius);
+	box-shadow: var(--card-shadow);
+}
+.bookmark-dialog-title {
+	color: var(--accent);
+}
+.about-logo {
+	font-weight: 900;
+	font-style: italic;
+}
+.about-feature-card {
+	border-color: transparent;
+	border-radius: 12px;
+	background: var(--bg-raised);
+}
+.snackbar {
+	border-radius: 999px;
+	background: #27272b;
+}
+
+@media (max-width: 768px) {
+	.receiver-app {
+		gap: 6px;
+		padding: 6px;
+	}
+	.top-bar {
+		height: 50px;
+		padding: 0 8px 0 4px;
+	}
+	.plot {
+		gap: 6px;
+	}
+	.view-sliders {
+		width: 42px;
+	}
+	.big-freq {
+		padding: 7px 10px;
+		font-size: 15px;
+	}
+	/* A fault needs the room more than the range does. */
+	.top-bar:has(.pill.bad) .vfo-displays {
+		display: none;
+	}
+	.sidebar {
+		padding: 8px;
+		background: var(--bg-dark);
+		overflow: hidden;
+	}
+	.custom-checkbox .checkmark:after {
+		left: 6px;
+		top: 1px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.start-screen button {
+		transition: none;
+	}
+}

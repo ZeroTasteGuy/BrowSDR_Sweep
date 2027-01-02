@@ -126,7 +126,7 @@ export const canvasMethods = {
 		const w = ctx.canvas.width / dpr;
 		const h = ctx.canvas.height / dpr;
 
-		ctx.fillStyle = '#05070a';
+		ctx.fillStyle = '#0c0c0e';
 		ctx.fillRect(0, 0, w, h);
 		drawGrid(ctx, w, h, range);
 
@@ -166,11 +166,11 @@ export const canvasMethods = {
 				ctx.lineTo(x, y);
 			}
 		}
-		ctx.strokeStyle = 'rgba(214, 232, 255, 0.9)';
+		ctx.strokeStyle = 'rgba(255, 214, 214, 0.95)';
 		ctx.lineWidth = 1.0;
 		ctx.stroke();
 
-		// Fill under the trace: pale at the top fading to deep blue at the floor.
+		// Fill under the trace: the accent red at the top fading out at the floor.
 		ctx.lineTo(w, h);
 		ctx.lineTo(0, h);
 		ctx.fillStyle = spectrumFill(ctx, h);
@@ -185,10 +185,10 @@ let fillCache: { ctx: CanvasRenderingContext2D; h: number; gradient: CanvasGradi
 function spectrumFill(ctx: CanvasRenderingContext2D, h: number) {
 	if (fillCache?.ctx === ctx && fillCache.h === h) return fillCache.gradient;
 	const gradient = ctx.createLinearGradient(0, 0, 0, h);
-	gradient.addColorStop(0, 'rgba(200, 220, 240, 0.85)');
-	gradient.addColorStop(0.35, 'rgba(61, 155, 255, 0.75)');
-	gradient.addColorStop(0.75, 'rgba(24, 70, 160, 0.55)');
-	gradient.addColorStop(1, 'rgba(10, 20, 70, 0.4)');
+	gradient.addColorStop(0, 'rgba(246, 171, 171, 0.85)');
+	gradient.addColorStop(0.35, 'rgba(239, 91, 91, 0.75)');
+	gradient.addColorStop(0.75, 'rgba(184, 38, 43, 0.5)');
+	gradient.addColorStop(1, 'rgba(90, 20, 26, 0.35)');
 	fillCache = { ctx, h, gradient };
 	return gradient;
 }

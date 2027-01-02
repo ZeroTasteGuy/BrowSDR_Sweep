@@ -151,7 +151,7 @@ describe('sweep overlay', () => {
 	it('draws channel labels, peak hold and numbered peak markers inside the visible span', () => {
 		const texts = [];
 		const ctx = new Proxy(
-			{ fillText: (text) => texts.push(text), canvas: { width: 1000 } },
+			{ fillText: (text) => texts.push(text), measureText: () => ({ width: 12 }), canvas: { width: 1000 } },
 			{ get: (target, key) => (key in target ? target[key] : () => {}), set: () => true },
 		);
 		const app = {

@@ -66,3 +66,5 @@ export type VfoActivityStats = Array<{ count: number; totalMs: number; squelchOp
 export type VfoConflictOption = { centerFreq: number; description: string } | null;
 
 export type VfoConflictSubsetOption = { centerFreq: number; description: string; excludedVfos: number[] } | null;
+
+export type Theme = 'dark' | 'light';

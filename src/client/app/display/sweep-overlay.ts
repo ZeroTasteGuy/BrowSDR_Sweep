@@ -14,7 +14,8 @@ const ANALYSIS_BINS = 16384;
 const VIDEO_BAND_MHZ = 5000;
 const VIDEO_WIDTH_MHZ = 20;
 const VIDEO_SEPARATION_MHZ = { min: 4, max: 13 };
-const CHANNEL_COLOR = 'rgba(255, 170, 60, 0.75)';
+const CHANNEL_LINE = 'rgba(231, 231, 234, 0.35)';
+const MARKER_RADIUS = 8;
 
 /** Per-frame sweep bookkeeping: max-hold, the cross-sweep average and, twice a second, the strongest peaks. */
 export function trackSweepFrame(app: AppInstance, data: Float32Array) {
@@ -74,16 +75,26 @@ function drawChannels(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqM
 	band.channels.forEach((freqMHz, index) => {
 		const px = x(freqMHz);
 		if (px < 0 || px > w) return;
-		ctx.strokeStyle = CHANNEL_COLOR;
+		ctx.strokeStyle = CHANNEL_LINE;
 		ctx.beginPath();
-		ctx.moveTo(px, 14);
+		ctx.moveTo(px, 20);
 		ctx.lineTo(px, h);
 		ctx.stroke();
-		ctx.fillStyle = CHANNEL_COLOR;
-		ctx.textAlign = 'center';
-		ctx.fillText(channelLabel(band, index), px, 10);
+		drawTag(ctx, channelLabel(band, index), px);
 	});
 	ctx.setLineDash([]);
+}
+
+/** A channel name in a small box, as in the IMD calculator on maxd.ax. */
+function drawTag(ctx: CanvasRenderingContext2D, text: string, px: number) {
+	const width = ctx.measureText(text).width + 10;
+	ctx.fillStyle = '#2c2c31';
+	ctx.beginPath();
+	ctx.roundRect(px - width / 2, 4, width, 16, 4);
+	ctx.fill();
+	ctx.fillStyle = '#e7e7ea';
+	ctx.textAlign = 'center';
+	ctx.fillText(text, px, 15.5);
 	ctx.textAlign = 'left';
 }
 
@@ -101,25 +112,29 @@ function drawPeakHold(app: AppInstance, ctx: CanvasRenderingContext2D, peak: Flo
 		if (i === 0) ctx.moveTo(0, y(valDB));
 		else ctx.lineTo((i / drawPoints) * w, y(valDB));
 	}
-	ctx.strokeStyle = 'rgba(255, 235, 59, 0.9)';
+	ctx.strokeStyle = 'rgba(255, 203, 54, 0.9)';
 	ctx.lineWidth = 1;
 	ctx.stroke();
 }
 
-/** Numbered triangles above the strongest peaks of the averaged sweep. */
+/** Numbered red discs above the strongest peaks of the averaged sweep, with the same numbers as the list beside it. */
 function drawPeakMarkers(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqMHz: number) => number, y: (db: number) => number) {
-	ctx.fillStyle = '#00ffea';
+	ctx.font = 'bold 11px Inter, sans-serif';
+	ctx.textAlign = 'center';
 	app.sweep.peaks.forEach((peak, index) => {
 		const px = x(peak.freqMHz);
-		const py = Math.max(28, y(peak.db) - 4);
+		const py = Math.max(34, y(peak.db) - MARKER_RADIUS - 5);
 		ctx.beginPath();
-		ctx.moveTo(px, py);
-		ctx.lineTo(px - 5, py - 8);
-		ctx.lineTo(px + 5, py - 8);
-		ctx.closePath();
+		ctx.arc(px, py, MARKER_RADIUS, 0, 2 * Math.PI);
+		ctx.fillStyle = '#d92b2b';
 		ctx.fill();
-		ctx.fillText(String(index + 1), px + 6, py - 2);
+		ctx.strokeStyle = '#0c0c0e';
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+		ctx.fillStyle = '#fff';
+		ctx.fillText(String(index + 1), px, py + 4);
 	});
+	ctx.textAlign = 'left';
 }
 
 /** Max-hold that first lowers the held trace by `fadeDb`, so a fading hold drops back to the live level. */
