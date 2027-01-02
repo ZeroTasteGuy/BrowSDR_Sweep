@@ -138,12 +138,12 @@
 						</UiSelect>
 					</UiFormRow>
 					<UiFormRow label="Curve">
-						<UiSelect v-model="display.traceStyle" title="Colours of the curve above the waterfall. One colour suits the waterfall colours. By level colours each height as the waterfall shows that strength. Like waterfall fills each frequency with its waterfall colour.">
+						<UiSelect v-model="display.traceStyle" title="Colours of the curve above the waterfall. Like waterfall fills each frequency with its waterfall colour. By level colours each height as the waterfall shows that strength. One colour suits the waterfall colours. Line only has no fill.">
 							<option v-for="style in traceStyles()" :key="style.value" :value="style.value">{{ style.label }}</option>
 						</UiSelect>
 					</UiFormRow>
 					<UiFormRow label="Light plot" v-if="lightPlots().length">
-						<UiSelect v-model="display.lightPlot" title="How the spectrum and waterfall look in light mode. White keeps the colours on a white background. Reversed gets darker as the signal gets stronger. Curve only leaves the waterfall dark.">
+						<UiSelect v-model="display.lightPlot" title="How the spectrum and waterfall look in light mode. Curve only leaves the waterfall dark. White keeps the colours on a white background. Reversed gets darker as the signal gets stronger.">
 							<option v-for="plot in lightPlots()" :key="plot.value" :value="plot.value">{{ plot.label }}</option>
 						</UiSelect>
 					</UiFormRow>

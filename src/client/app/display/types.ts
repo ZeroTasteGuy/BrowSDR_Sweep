@@ -36,8 +36,8 @@ export interface SweepSelection {
 /** Which way waterfall smoothing averages: over time (vertical), across frequency (horizontal), or both. */
 export type SmoothingAxes = 'time' | 'both' | 'frequency';
 
-/** Colours of the spectrum curve: one colour that suits the palette, the palette by height, each column as in the waterfall, or red. */
-export type TraceStyle = 'tone' | 'height' | 'columns' | 'red';
+/** Colours of the spectrum curve: each column as in the waterfall, the palette by height, one colour that suits the palette, or no fill. */
+export type TraceStyle = 'columns' | 'height' | 'tone' | 'line';
 
 /** Ready-made colours of the spectrum curve for one height, palette and style. */
 export interface TracePaint {

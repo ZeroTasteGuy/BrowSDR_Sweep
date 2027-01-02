@@ -4,7 +4,7 @@ import { normalizeSpectrumFps } from '@/display/spectrum-rate';
 import { DEFAULT_FFT_SIZE, normalizedSpectrumRange, SPECTRUM_RANGE_VERSION } from '@/display/spectrum-range';
 import { isRecord, restoreFields, primitiveMap } from '@/platform/data';
 import { LIGHT_PLOTS } from '@/app/display/plot-look';
-import { TRACE_STYLES } from '@/app/display/spectrum-trace';
+import { COLOURS_VERSION, DEFAULT_COLOURS, TRACE_STYLES } from '@/app/display/spectrum-trace';
 import { waterfallPalette } from '@/display/palettes';
 import { validContrastRange } from '@/display/contrast';
 import { normalizedSweepRange } from './sweep';
@@ -14,6 +14,7 @@ export const settingsMethods = {
 	saveSetting(this: AppInstance) {
 		const obj = {
 			spectrumRangeVersion: SPECTRUM_RANGE_VERSION,
+			coloursVersion: COLOURS_VERSION,
 			radio: this.radio,
 			display: this.display,
 			gains: Object.fromEntries(Object.entries(this.gains || {}).filter(([name]) => name !== 'Receive Mode')),
@@ -108,6 +109,7 @@ function restoreDisplaySettings(this: AppInstance, setting: Record<string, unkno
 	}
 	this.display.spectrumFps = normalizeSpectrumFps(this.display.spectrumFps);
 	if (!['time', 'both', 'frequency'].includes(this.display.smoothingAxes)) this.display.smoothingAxes = 'time';
+	if (setting.coloursVersion !== COLOURS_VERSION) Object.assign(this.display, DEFAULT_COLOURS);
 	if (!TRACE_STYLES.some((style) => style.value === this.display.traceStyle)) this.display.traceStyle = TRACE_STYLES[0].value;
 	if (!LIGHT_PLOTS.some((plot) => plot.value === this.display.lightPlot)) this.display.lightPlot = LIGHT_PLOTS[0].value;
 	this.display.waterfallPalette = waterfallPalette(this.display.waterfallPalette).id;

@@ -24,7 +24,7 @@ export const WATERFALL_PALETTES: WaterfallPalette[] = [
 	{
 		// BrowSDR's own colours before this style.
 		id: 'blue',
-		label: 'Blue (original)',
+		label: 'Blue',
 		tone: [30, 144, 255],
 		colours: colours(`
 			000020 000030 000050 000091 1e90ff ffffff ffff00 fe6d16 fe6d16 ff0000 ff0000 c60000 9f0000 750000 4a0000
@@ -32,17 +32,6 @@ export const WATERFALL_PALETTES: WaterfallPalette[] = [
 		// Its own white in the middle would read as noise on a white page.
 		onWhite: colours('ffffff ffffff a9d2ff 1e78f0 10308c ffd000 fe6d16 ff0000 b00000 5a0000'),
 		reversed: colours('ffffff ffffff cfe6ff 6bb4ff 1e78f0 1a3fc0 7a1a9a b80f30 6a0010 200004'),
-	},
-	{
-		// Keeps weak signals apart from the noise like Blue, in the page's reds.
-		id: 'mix',
-		label: 'Blue-red mix',
-		tone: [111, 90, 230],
-		colours: colours(`
-			05060f 08091d 0b0d2c 101240 1b1960 262080 3127a0 472aae 5c2cb5 722dbb 872fc2 9a30ba ae31aa c0339c d1348e de387e
-			e4406a e94859 ef4f47 f35a3a f56a36 f77932 f9882e fb972a fca633 fdb73c fec645 ffd54d ffe06d ffeb9c fff4c6 fffdf0
-		`),
-		reversed: colours('ffffff ffffff e2dcff b3a0f5 9a5ce0 c03ab0 d83060 b02030 601018 200408'),
 	},
 	{
 		// Black, red, yellow, white, with more steps between weak levels than the usual Fire.
@@ -67,6 +56,33 @@ export const WATERFALL_PALETTES: WaterfallPalette[] = [
 			affa37 c3f134 d7e535 e7d739 f5c53a fcb336 fe9e2f fc8725 f76f1a ed5510 e2430a d43305 c32503 ac1701 950d01 7a0403
 		`),
 		reversed: colours('ffffff ffffff e8f58a 9be04a 35c47a 1a9aa8 2468d0 3a35a8 30155a 12041e'),
+	},
+	{
+		// The matplotlib colour map (CC0). Made to read the same with colour blindness.
+		id: 'viridis',
+		label: 'Viridis',
+		tone: [42, 160, 140],
+		colours: colours('440154 481a6c 472f7d 414487 39568c 31688e 2a788e 23888e 1f988b 22a884 35b779 54c568 7ad151 a5db36 d2e21b fde725'),
+		reversed: colours('ffffff ffffff f0f0a8 a5db36 54c568 22a884 23888e 31688e 414487 440154 1a0022'),
+	},
+	{
+		// The cool counterpart of Inferno: one family of hues, always getting lighter.
+		id: 'ice',
+		label: 'Ice',
+		tone: [64, 160, 232],
+		colours: colours('02040c 06102a 0a1f50 0d3480 1250b0 1a72d2 2f96e6 52b8f0 80d6f6 b4ecfa e0f8fd ffffff'),
+		// White would vanish on white, so this one darkens instead.
+		onWhite: colours('ffffff ffffff c4e8fa 72c0ee 3096e0 1a6cc8 124a9c 0c2f6c 061636'),
+		reversed: colours('ffffff ffffff c4e8fa 72c0ee 3096e0 1a6cc8 124a9c 0c2f6c 061636'),
+	},
+	{
+		// Only lightness, no hue: nothing looks stronger than it is, and it prints well.
+		id: 'grey',
+		label: 'Greyscale',
+		tone: [150, 150, 160],
+		colours: Array.from({ length: 32 }, (_, step) => Array(3).fill(Math.round((step / 31) * 255)) as Colour),
+		onWhite: colours('ffffff ffffff d6d6d6 b0b0b0 8a8a8a 666666 444444 222222 000000'),
+		reversed: colours('ffffff ffffff d6d6d6 b0b0b0 8a8a8a 666666 444444 222222 000000'),
 	},
 ];
 

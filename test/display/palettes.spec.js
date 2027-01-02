@@ -6,7 +6,7 @@ import { convertDecibelToRGB } from '@/display/utils';
 
 describe('waterfall palettes', () => {
 	it('finds a palette by id and falls back to the default', () => {
-		expect(waterfallPalette('blue').label).toBe('Blue (original)');
+		expect(waterfallPalette('blue').label).toBe('Blue');
 		expect(waterfallPalette('gone')).toBe(DEFAULT_PALETTE);
 	});
 

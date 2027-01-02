@@ -6,17 +6,19 @@ import type { LightPlot, PlotLook, TracePaint, TraceStyle } from './types';
 
 /** How the spectrum curve can be coloured; the first is the default. */
 export const TRACE_STYLES: Array<{ value: TraceStyle; label: string }> = [
-	{ value: 'tone', label: 'One colour' },
-	{ value: 'height', label: 'By level' },
 	{ value: 'columns', label: 'Like waterfall' },
-	{ value: 'red', label: 'Red' },
+	{ value: 'height', label: 'By level' },
+	{ value: 'tone', label: 'One colour' },
+	{ value: 'line', label: 'Line only' },
 ];
+
+/** Bumped when the default colours change, so older saved choices give way to the new defaults once. */
+export const COLOURS_VERSION = 2;
 
 /** The colours the page starts with. */
 export const DEFAULT_COLOURS = { waterfallPalette: DEFAULT_PALETTE.id, traceStyle: TRACE_STYLES[0].value, lightPlot: LIGHT_PLOTS[0].value };
 
 const STEPS = 64;
-const RED: Colour = [239, 91, 91];
 
 let cache: { ctx: CanvasRenderingContext2D; key: string; paint: TracePaint } | undefined;
 
@@ -35,8 +37,8 @@ function tracePaint(
 	if (cache?.ctx === ctx && cache.key === key) return cache.paint;
 	const fill = ctx.createLinearGradient(0, 0, 0, h);
 	const paint: TracePaint = { line: '', fill, levels: [] };
-	if (style === 'tone' || style === 'red') {
-		const tone = style === 'red' ? RED : palette.tone;
+	if (style === 'tone' || style === 'line') {
+		const { tone } = palette;
 		const { curveLight } = look;
 		fill.addColorStop(0, css(towards(tone, curveLight ? 0 : 255, curveLight ? 0.15 : 0.5), 0.85));
 		fill.addColorStop(0.35, css(tone, 0.75));
@@ -83,7 +85,7 @@ export function drawTrace(
 	ctx.strokeStyle = paint.line;
 	ctx.lineWidth = 1;
 	ctx.stroke();
-	if (display.traceStyle !== 'columns') {
+	if (display.traceStyle === 'height' || display.traceStyle === 'tone') {
 		ctx.lineTo(w, h);
 		ctx.lineTo(0, h);
 		ctx.fillStyle = paint.fill;
