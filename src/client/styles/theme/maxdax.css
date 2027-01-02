@@ -520,6 +520,11 @@ select {
 	border-color: #6b4020;
 	border-radius: 12px;
 }
+[data-theme='light'] .start-screen .start-problem {
+	color: #8f3206;
+	background: #fff1e6;
+	border-color: #f0b48a;
+}
 
 /* ── Start screen ── */
 .plot > .workspace:has(.start-stage) {
