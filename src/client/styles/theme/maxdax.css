@@ -5,9 +5,9 @@
    ======================================== */
 
 :root,
-/* The picture stays dark in light mode. */
-[data-theme='light'] .fft-container,
-[data-theme='light'] .waterfall-container,
+/* Parts of the picture that stay dark in light mode. */
+[data-theme='light'] .fft-container:not(.plot-light),
+[data-theme='light'] .waterfall-container:not(.plot-light),
 [data-theme='light'] .plot-notice,
 [data-theme='light'] .discovery-panel {
 	--bg-dark: #141416;
@@ -507,6 +507,10 @@ select {
 .sweep-selection-label {
 	border-color: #ef5b5b;
 	border-radius: 9px;
+}
+.plot-light .tick {
+	background: rgba(255, 255, 255, 0.8);
+	color: #3c3c46;
 }
 .plot-splitter:hover {
 	background: linear-gradient(transparent 4px, var(--accent) 4px, var(--accent) 6px, transparent 6px);

@@ -1,24 +1,8 @@
-import { defineComponent, ref } from 'vue';
+import { defineComponent } from 'vue';
 import { UiButton } from '@/ui';
-import type { Theme } from './types';
+import { theme, toggleTheme } from './theme';
 
-const STORAGE_KEY = 'browsdr-theme';
-
-function applyTheme(theme: Theme) {
-	document.documentElement.dataset.theme = theme;
-	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f5f5f6' : '#141416');
-}
-
-/** Dark unless the user picked light before. Call before the page is drawn, so it doesn't flash. */
-export function restoreTheme(): void {
-	applyTheme(savedTheme());
-}
-
-function savedTheme(): Theme {
-	return localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark';
-}
-
-/** The sun and moon button of maxd.ax. The spectrum and waterfall stay dark in both. */
+/** The sun and moon button of maxd.ax. */
 export default defineComponent({
 	name: 'ThemeToggle',
 	components: { UiButton },
@@ -29,15 +13,7 @@ export default defineComponent({
 		</svg>
 	</UiButton>`,
 	setup() {
-		const theme = ref<Theme>(savedTheme());
-		return {
-			theme,
-			toggle() {
-				theme.value = theme.value === 'light' ? 'dark' : 'light';
-				localStorage.setItem(STORAGE_KEY, theme.value);
-				applyTheme(theme.value);
-			},
-		};
+		return { theme, toggle: toggleTheme };
 	},
 	computed: {
 		label() {

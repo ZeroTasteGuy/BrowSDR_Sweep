@@ -159,6 +159,7 @@ describe('sweep overlay', () => {
 			maxFreq: 5960,
 			view: { zoomScale: 1, zoomOffset: 0 },
 			sweep: { channelBand: 'R', peaks: [{ freqMHz: 5806, db: -40 }] },
+			display: { waterfallPalette: 'inferno' },
 			_sweepPeak: new Float32Array(3200).fill(-90),
 		};
 		drawSweepOverlays(app, ctx, 1000, 400, { minDB: -100, maxDB: -20 });

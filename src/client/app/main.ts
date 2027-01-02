@@ -41,7 +41,8 @@ import { adsbMethods } from './decoders/adsb';
 import { rtl433Methods } from './decoders/rtl433';
 import HeaderTools from './workspace/receiver-tools';
 import HeaderStatus from './core/header-status';
-import ThemeToggle, { restoreTheme } from './core/theme-toggle';
+import { restoreTheme, theme } from './core/theme';
+import ThemeToggle from './core/theme-toggle';
 import ViewSliders from './display/view-sliders';
 import StartScreen from '@/app/radio/start-screen';
 import DiscoveryPanel from './discovery/panel';
@@ -257,7 +258,7 @@ function watchReceiverSettings(this: AppInstance) {
 	);
 
 	this.$watch(
-		() => [this.display.waterfallPalette, this.display.traceStyle],
+		() => [this.display.waterfallPalette, this.display.traceStyle, this.display.lightPlot, theme.value],
 		() => {
 			this.saveSetting();
 			applyWaterfallPalette(this);

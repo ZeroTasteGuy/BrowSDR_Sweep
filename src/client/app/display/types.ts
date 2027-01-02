@@ -1,3 +1,5 @@
+import type { Colour } from '@/display/types';
+
 export interface ViewState {
 	autoLockDisabled: boolean;
 	zoomScale: number;
@@ -12,6 +14,7 @@ export interface DisplayState {
 	/** Id of one of WATERFALL_PALETTES. */
 	waterfallPalette: string;
 	traceStyle: TraceStyle;
+	lightPlot: LightPlot;
 	smoothingAxes: SmoothingAxes;
 	spectrumSplit: number;
 	minDB: number;
@@ -42,4 +45,14 @@ export interface TracePaint {
 	fill: CanvasGradient;
 	/** Colours by level, from the floor to the top. */
 	levels: string[];
+}
+
+/** The plot in light mode: the palette on white, a palette that darkens with the level, only the curve light, or all dark. */
+export type LightPlot = 'white' | 'reversed' | 'curve' | 'dark';
+
+export interface PlotLook {
+	curveLight: boolean;
+	waterfallLight: boolean;
+	curve: Colour[];
+	waterfall: Colour[];
 }

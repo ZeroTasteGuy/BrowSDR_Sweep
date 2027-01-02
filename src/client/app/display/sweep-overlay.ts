@@ -1,5 +1,6 @@
 import type { AppInstance } from '@/app/core/receiver.types';
 import { averagePower, channelLabel, findPeaks, FPV_BANDS, powerToDb, reduceBins } from '@/display/fpv';
+import { plotLook } from './plot-look';
 import type { ContrastRange } from '@/display/contrast.types';
 import type { SweepPlan } from '@/devices/hackrf/types';
 
@@ -14,7 +15,9 @@ const ANALYSIS_BINS = 16384;
 const VIDEO_BAND_MHZ = 5000;
 const VIDEO_WIDTH_MHZ = 20;
 const VIDEO_SEPARATION_MHZ = { min: 4, max: 13 };
-const CHANNEL_LINE = 'rgba(231, 231, 234, 0.35)';
+const DARK = { line: 'rgba(231, 231, 234, 0.35)', tag: '#2c2c31', text: '#e7e7ea', outline: '#0c0c0e', hold: 'rgba(255, 203, 54, 0.9)' };
+const LIGHT = { line: 'rgba(40, 40, 52, 0.4)', tag: '#e4e4ea', text: '#1c1c20', outline: '#ffffff', hold: 'rgba(176, 98, 0, 0.95)' };
+const inks = (app: AppInstance) => (plotLook(app.display).curveLight ? LIGHT : DARK);
 const MARKER_RADIUS = 8;
 
 /** Per-frame sweep bookkeeping: max-hold, the cross-sweep average and, twice a second, the strongest peaks. */
@@ -71,28 +74,29 @@ export function drawSweepOverlays(app: AppInstance, ctx: CanvasRenderingContext2
 function drawChannels(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqMHz: number) => number, w: number, h: number) {
 	const band = FPV_BANDS.find((candidate) => candidate.id === app.sweep.channelBand);
 	if (!band) return;
+	const ink = inks(app);
 	ctx.setLineDash([3, 4]);
 	band.channels.forEach((freqMHz, index) => {
 		const px = x(freqMHz);
 		if (px < 0 || px > w) return;
-		ctx.strokeStyle = CHANNEL_LINE;
+		ctx.strokeStyle = ink.line;
 		ctx.beginPath();
 		ctx.moveTo(px, 20);
 		ctx.lineTo(px, h);
 		ctx.stroke();
-		drawTag(ctx, channelLabel(band, index), px);
+		drawTag(ctx, channelLabel(band, index), px, ink);
 	});
 	ctx.setLineDash([]);
 }
 
 /** A channel name in a small box, as in the IMD calculator on maxd.ax. */
-function drawTag(ctx: CanvasRenderingContext2D, text: string, px: number) {
+function drawTag(ctx: CanvasRenderingContext2D, text: string, px: number, ink: typeof DARK) {
 	const width = ctx.measureText(text).width + 10;
-	ctx.fillStyle = '#2c2c31';
+	ctx.fillStyle = ink.tag;
 	ctx.beginPath();
 	ctx.roundRect(px - width / 2, 4, width, 16, 4);
 	ctx.fill();
-	ctx.fillStyle = '#e7e7ea';
+	ctx.fillStyle = ink.text;
 	ctx.textAlign = 'center';
 	ctx.fillText(text, px, 15.5);
 	ctx.textAlign = 'left';
@@ -112,7 +116,7 @@ function drawPeakHold(app: AppInstance, ctx: CanvasRenderingContext2D, peak: Flo
 		if (i === 0) ctx.moveTo(0, y(valDB));
 		else ctx.lineTo((i / drawPoints) * w, y(valDB));
 	}
-	ctx.strokeStyle = 'rgba(255, 203, 54, 0.9)';
+	ctx.strokeStyle = inks(app).hold;
 	ctx.lineWidth = 1;
 	ctx.stroke();
 }
@@ -121,6 +125,7 @@ function drawPeakHold(app: AppInstance, ctx: CanvasRenderingContext2D, peak: Flo
 function drawPeakMarkers(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqMHz: number) => number, y: (db: number) => number) {
 	ctx.font = 'bold 11px Inter, sans-serif';
 	ctx.textAlign = 'center';
+	const { outline } = inks(app);
 	app.sweep.peaks.forEach((peak, index) => {
 		const px = x(peak.freqMHz);
 		const py = Math.max(34, y(peak.db) - MARKER_RADIUS - 5);
@@ -128,7 +133,7 @@ function drawPeakMarkers(app: AppInstance, ctx: CanvasRenderingContext2D, x: (fr
 		ctx.arc(px, py, MARKER_RADIUS, 0, 2 * Math.PI);
 		ctx.fillStyle = '#d92b2b';
 		ctx.fill();
-		ctx.strokeStyle = '#0c0c0e';
+		ctx.strokeStyle = outline;
 		ctx.lineWidth = 1.5;
 		ctx.stroke();
 		ctx.fillStyle = '#fff';

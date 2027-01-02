@@ -68,6 +68,7 @@ uniform float slots;
 uniform float rows;
 uniform float current;
 uniform float validRows;
+uniform float empty;
 uniform float fraction;
 uniform vec2 range;
 // Time smoothing: weight of each older row, 0 for none.
@@ -82,7 +83,7 @@ float levelAt(float row) {
 // Each shown row averages itself with the older rows below it,
 // so the whole history follows the setting, not just rows drawn after a change.
 vec4 colourAt(float row) {
-    if (row > validRows) return vec4(0.0, 0.0, 0.0, 1.0);
+    if (row > validRows) return vec4(vec3(empty), 1.0);
     float total = levelAt(row);
     float weight = 1.0;
     float w = keep;

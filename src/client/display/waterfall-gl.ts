@@ -27,6 +27,8 @@ export class HighResolutionWaterfall {
 	private fraction = 0;
 	private offset = 0;
 	private zoom = 1;
+	/** Brightness where nothing was received yet. */
+	private empty = 0;
 	private validRows = 0;
 	private range = { ...DEFAULT_SPECTRUM_RANGE };
 	private keepTime = 0;
@@ -99,7 +101,8 @@ export class HighResolutionWaterfall {
 	}
 
 	/** Recolours the whole history on the next render. */
-	setPalette(colours: WaterfallPalette['colours']) {
+	setPalette(colours: WaterfallPalette['colours'], light = false) {
+		this.empty = light ? 1 : 0;
 		const { gl } = this;
 		const texels = new Uint8Array(256 * 4);
 		for (let i = 0; i < 256; i++) {
@@ -141,7 +144,13 @@ export class HighResolutionWaterfall {
 		gl.viewport(0, 0, width, height);
 		gl.uniform2f(this.location(this.program, 'viewport'), width, height);
 		gl.uniform2f(this.location(this.program, 'range'), this.range.minDB, this.range.maxDB);
-		this.set(this.program, { current: this.current, fraction: this.fraction, validRows: this.validRows, keep: this.keepTime });
+		this.set(this.program, {
+			current: this.current,
+			fraction: this.fraction,
+			validRows: this.validRows,
+			empty: this.empty,
+			keep: this.keepTime,
+		});
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 	}
 

@@ -2,7 +2,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
-import { waterfallPalette } from '@/display/palettes';
+import { plotLook } from './plot-look';
 import { drawTrace } from './spectrum-trace';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
@@ -129,9 +129,10 @@ export const canvasMethods = {
 		const w = ctx.canvas.width / dpr;
 		const h = ctx.canvas.height / dpr;
 
-		ctx.fillStyle = '#0c0c0e';
+		const light = plotLook(this.display).curveLight;
+		ctx.fillStyle = light ? '#ffffff' : '#0c0c0e';
 		ctx.fillRect(0, 0, w, h);
-		drawGrid(ctx, w, h, range);
+		drawGrid(ctx, w, h, range, light);
 
 		// Spectrum Data
 		const pointsToDraw = Math.floor(data.length / this.view.zoomScale);
@@ -161,8 +162,8 @@ export const canvasMethods = {
 };
 
 /** Faint vertical quarters plus a horizontal line and label every 10 dB. */
-function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, range: { minDB: number; maxDB: number }) {
-	ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, range: { minDB: number; maxDB: number }, light: boolean) {
+	ctx.strokeStyle = light ? 'rgba(20, 20, 30, 0.09)' : 'rgba(255, 255, 255, 0.07)';
 	ctx.lineWidth = 1;
 	ctx.beginPath();
 	for (const p of [0.25, 0.5, 0.75]) {
@@ -179,7 +180,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, range: { 
 		labels.push([db, y]);
 	}
 	ctx.stroke();
-	ctx.fillStyle = 'rgba(160, 172, 186, 0.75)';
+	ctx.fillStyle = light ? 'rgba(75, 75, 88, 0.9)' : 'rgba(160, 172, 186, 0.75)';
 	ctx.font = '10px Inter, system-ui, sans-serif';
 	for (const [db, y] of labels) if (y > 12 && y < h - 22) ctx.fillText(String(db), 4, y - 3);
 }
@@ -319,7 +320,8 @@ function sweepsOutpaceClock(app: AppInstance, count: number, now: number) {
 export function applyWaterfallPalette(app: AppInstance) {
 	const engine = app._waterfallEngine;
 	if (!engine) return;
-	engine.setPalette(waterfallPalette(app.display.waterfallPalette).colours);
+	const look = plotLook(app.display);
+	engine.setPalette(look.waterfall, look.waterfallLight);
 	if (engine instanceof HighResolutionWaterfall) engine.render();
 }
 
