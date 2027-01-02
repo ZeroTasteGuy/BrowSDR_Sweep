@@ -51,8 +51,4 @@ export interface WaterfallPalette {
 	tone: Colour;
 	/** Evenly spaced colours, from the noise floor to the strongest signal. */
 	colours: Colour[];
-	/** For a white background, when fading the noise to white isn't enough. */
-	onWhite?: Colour[];
-	/** For a light page: from white, getting darker as the signal gets stronger. */
-	reversed: Colour[];
 }

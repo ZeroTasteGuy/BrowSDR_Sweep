@@ -1,6 +1,6 @@
 import type { AppInstance } from '@/app/core/receiver.types';
 import { averagePower, channelLabel, findPeaks, FPV_BANDS, powerToDb, reduceBins } from '@/display/fpv';
-import { plotLook } from './plot-look';
+import { theme } from '@/app/core/theme';
 import type { ContrastRange } from '@/display/contrast.types';
 import type { SweepPlan } from '@/devices/hackrf/types';
 
@@ -17,7 +17,7 @@ const VIDEO_WIDTH_MHZ = 20;
 const VIDEO_SEPARATION_MHZ = { min: 4, max: 13 };
 const DARK = { line: 'rgba(231, 231, 234, 0.35)', tag: '#2c2c31', text: '#e7e7ea', outline: '#0c0c0e', hold: 'rgba(255, 203, 54, 0.9)' };
 const LIGHT = { line: 'rgba(40, 40, 52, 0.4)', tag: '#e4e4ea', text: '#1c1c20', outline: '#ffffff', hold: 'rgba(176, 98, 0, 0.95)' };
-const inks = (app: AppInstance) => (plotLook(app.display).curveLight ? LIGHT : DARK);
+const inks = () => (theme.value === 'light' ? LIGHT : DARK);
 const MARKER_RADIUS = 8;
 
 /** Per-frame sweep bookkeeping: max-hold, the cross-sweep average and, twice a second, the strongest peaks. */
@@ -74,7 +74,7 @@ export function drawSweepOverlays(app: AppInstance, ctx: CanvasRenderingContext2
 function drawChannels(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqMHz: number) => number, w: number, h: number) {
 	const band = FPV_BANDS.find((candidate) => candidate.id === app.sweep.channelBand);
 	if (!band) return;
-	const ink = inks(app);
+	const ink = inks();
 	ctx.setLineDash([3, 4]);
 	band.channels.forEach((freqMHz, index) => {
 		const px = x(freqMHz);
@@ -116,7 +116,7 @@ function drawPeakHold(app: AppInstance, ctx: CanvasRenderingContext2D, peak: Flo
 		if (i === 0) ctx.moveTo(0, y(valDB));
 		else ctx.lineTo((i / drawPoints) * w, y(valDB));
 	}
-	ctx.strokeStyle = inks(app).hold;
+	ctx.strokeStyle = inks().hold;
 	ctx.lineWidth = 1;
 	ctx.stroke();
 }
@@ -125,7 +125,7 @@ function drawPeakHold(app: AppInstance, ctx: CanvasRenderingContext2D, peak: Flo
 function drawPeakMarkers(app: AppInstance, ctx: CanvasRenderingContext2D, x: (freqMHz: number) => number, y: (db: number) => number) {
 	ctx.font = 'bold 11px Inter, sans-serif';
 	ctx.textAlign = 'center';
-	const { outline } = inks(app);
+	const { outline } = inks();
 	app.sweep.peaks.forEach((peak, index) => {
 		const px = x(peak.freqMHz);
 		const py = Math.max(34, y(peak.db) - MARKER_RADIUS - 5);

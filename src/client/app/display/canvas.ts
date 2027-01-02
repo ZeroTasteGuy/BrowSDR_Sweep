@@ -2,7 +2,8 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
-import { plotLook } from './plot-look';
+import { theme } from '@/app/core/theme';
+import { waterfallPalette } from '@/display/palettes';
 import { drawTrace } from './spectrum-trace';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
@@ -129,7 +130,7 @@ export const canvasMethods = {
 		const w = ctx.canvas.width / dpr;
 		const h = ctx.canvas.height / dpr;
 
-		const light = plotLook(this.display).curveLight;
+		const light = theme.value === 'light';
 		ctx.fillStyle = light ? '#ffffff' : '#0c0c0e';
 		ctx.fillRect(0, 0, w, h);
 		drawGrid(ctx, w, h, range, light);
@@ -320,8 +321,7 @@ function sweepsOutpaceClock(app: AppInstance, count: number, now: number) {
 export function applyWaterfallPalette(app: AppInstance) {
 	const engine = app._waterfallEngine;
 	if (!engine) return;
-	const look = plotLook(app.display);
-	engine.setPalette(look.waterfall, look.waterfallLight);
+	engine.setPalette(waterfallPalette(app.display.waterfallPalette).colours);
 	if (engine instanceof HighResolutionWaterfall) engine.render();
 }
 

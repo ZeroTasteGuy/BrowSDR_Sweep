@@ -111,7 +111,7 @@ export class WaterfallGL {
 	}
 
 	/** New rows use these colours; rows already drawn keep theirs. */
-	setPalette(colours: WaterfallPalette['colours'], _light = false): void {
+	setPalette(colours: WaterfallPalette['colours']): void {
 		this.colours = colours;
 	}
 
@@ -347,7 +347,7 @@ export class Waterfall {
 	}
 
 	/** New rows use these colours; rows already drawn keep theirs. */
-	setPalette(colours: WaterfallPalette['colours'], _light = false): void {
+	setPalette(colours: WaterfallPalette['colours']): void {
 		this.colours = colours;
 	}
 

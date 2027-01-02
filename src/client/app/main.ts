@@ -258,7 +258,7 @@ function watchReceiverSettings(this: AppInstance) {
 	);
 
 	this.$watch(
-		() => [this.display.waterfallPalette, this.display.traceStyle, this.display.lightPlot, theme.value],
+		() => [this.display.waterfallPalette, this.display.traceStyle, theme.value],
 		() => {
 			this.saveSetting();
 			applyWaterfallPalette(this);

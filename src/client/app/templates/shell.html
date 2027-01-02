@@ -142,11 +142,6 @@
 							<option v-for="style in traceStyles()" :key="style.value" :value="style.value">{{ style.label }}</option>
 						</UiSelect>
 					</UiFormRow>
-					<UiFormRow label="Light plot" v-if="lightPlots().length">
-						<UiSelect v-model="display.lightPlot" title="How the spectrum and waterfall look in light mode. Curve only leaves the waterfall dark. White keeps the colours on a white background. Reversed gets darker as the signal gets stronger.">
-							<option v-for="plot in lightPlots()" :key="plot.value" :value="plot.value">{{ plot.label }}</option>
-						</UiSelect>
-					</UiFormRow>
 					<template v-if="sweep.enabled">
 						<UiFormRow label="Start">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
@@ -405,7 +400,7 @@
 		<!-- Canvas Area -->
 		<div class="plot">
 		<div class="workspace">
-			<div class="fft-container" :class="{ 'plot-light': plotLook().curveLight }" ref="fftContainer" :style="{ height: display.spectrumSplit + '%' }">
+			<div class="fft-container" ref="fftContainer" :style="{ height: display.spectrumSplit + '%' }">
 				<canvas :id="receiverId + '-fft'" ref="fft"></canvas>
 				<!-- Canvas Overlay lines -->
 				<div class="freq-axis">
@@ -477,7 +472,7 @@
 				<p>{{ deviceMessage || 'Check that it is plugged in fully. The picture goes on by itself once data arrives.' }}</p>
 			</div>
 			<div class="plot-splitter" role="separator" aria-orientation="horizontal" aria-label="Resize spectrum and waterfall" title="Drag to resize the spectrum and waterfall" :style="{ top: display.spectrumSplit + '%' }" @pointerdown="startSplitDrag"></div>
-			<div class="waterfall-container" :class="{ 'plot-light': plotLook().waterfallLight }">
+			<div class="waterfall-container">
 				<canvas :id="receiverId + '-waterfall'" ref="waterfall"></canvas>
 			</div>
 			<div class="sweep-selection" ref="sweepSelection" hidden><span class="sweep-selection-label"></span></div>

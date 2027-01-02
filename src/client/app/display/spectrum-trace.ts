@@ -1,8 +1,8 @@
+import { theme } from '@/app/core/theme';
 import { DEFAULT_PALETTE, waterfallPalette } from '@/display/palettes';
 import type { Colour, WaterfallPalette } from '@/display/types';
 import { convertDecibelToRGB } from '@/display/utils';
-import { LIGHT_PLOTS, plotLook } from './plot-look';
-import type { LightPlot, PlotLook, TracePaint, TraceStyle } from './types';
+import type { TracePaint, TraceStyle } from './types';
 
 /** How the spectrum curve can be coloured; the first is the default. */
 export const TRACE_STYLES: Array<{ value: TraceStyle; label: string }> = [
@@ -16,7 +16,7 @@ export const TRACE_STYLES: Array<{ value: TraceStyle; label: string }> = [
 export const COLOURS_VERSION = 2;
 
 /** The colours the page starts with. */
-export const DEFAULT_COLOURS = { waterfallPalette: DEFAULT_PALETTE.id, traceStyle: TRACE_STYLES[0].value, lightPlot: LIGHT_PLOTS[0].value };
+export const DEFAULT_COLOURS = { waterfallPalette: DEFAULT_PALETTE.id, traceStyle: TRACE_STYLES[0].value };
 
 const STEPS = 64;
 
@@ -25,34 +25,26 @@ let cache: { ctx: CanvasRenderingContext2D; key: string; paint: TracePaint } | u
 const css = ([r, g, b]: Colour, alpha: number) => `rgba(${r}, ${g}, ${b}, ${alpha})`;
 const towards = (from: Colour, to: number, amount: number) => from.map((value) => Math.round(value + (to - value) * amount)) as Colour;
 
-function tracePaint(
-	ctx: CanvasRenderingContext2D,
-	h: number,
-	palette: WaterfallPalette,
-	style: TraceStyle,
-	look: PlotLook,
-	lookKey: string,
-): TracePaint {
-	const key = [h, palette.id, style, lookKey].join();
+function tracePaint(ctx: CanvasRenderingContext2D, h: number, palette: WaterfallPalette, style: TraceStyle, light: boolean): TracePaint {
+	const key = [h, palette.id, style, light].join();
 	if (cache?.ctx === ctx && cache.key === key) return cache.paint;
 	const fill = ctx.createLinearGradient(0, 0, 0, h);
 	const paint: TracePaint = { line: '', fill, levels: [] };
 	if (style === 'tone' || style === 'line') {
 		const { tone } = palette;
-		const { curveLight } = look;
-		fill.addColorStop(0, css(towards(tone, curveLight ? 0 : 255, curveLight ? 0.15 : 0.5), 0.85));
+		fill.addColorStop(0, css(towards(tone, light ? 0 : 255, light ? 0.15 : 0.5), 0.85));
 		fill.addColorStop(0.35, css(tone, 0.75));
-		fill.addColorStop(1, css(towards(tone, curveLight ? 255 : 0, 0.6), 0.35));
-		paint.line = css(towards(tone, curveLight ? 0 : 255, curveLight ? 0.45 : 0.78), 0.95);
+		fill.addColorStop(1, css(towards(tone, light ? 255 : 0, 0.6), 0.35));
+		paint.line = css(towards(tone, light ? 0 : 255, light ? 0.45 : 0.78), 0.95);
 	} else {
 		const line = ctx.createLinearGradient(0, 0, 0, h);
 		for (let step = 0; step <= STEPS; step++) {
 			const level = step / STEPS;
-			const { r, g, b } = convertDecibelToRGB(level, 0, 1, look.curve);
+			const { r, g, b } = convertDecibelToRGB(level, 0, 1, palette.colours);
 			paint.levels.push(css([r, g, b], 1));
 			fill.addColorStop(1 - level, css([r, g, b], 0.9));
 			// Away from the background, so the curve still shows where the palette is close to it.
-			line.addColorStop(1 - level, css(towards([r, g, b], look.curveLight ? 0 : 255, 0.5), 0.95));
+			line.addColorStop(1 - level, css(towards([r, g, b], light ? 0 : 255, 0.5), 0.95));
 		}
 		paint.line = line;
 	}
@@ -66,11 +58,9 @@ export function drawTrace(
 	w: number,
 	h: number,
 	levels: ArrayLike<number>,
-	display: { waterfallPalette: string; traceStyle: TraceStyle; lightPlot?: LightPlot },
+	display: { waterfallPalette: string; traceStyle: TraceStyle },
 ) {
-	const look = plotLook(display);
-	const lookKey = look.curveLight ? (display.lightPlot ?? '') : 'dark';
-	const paint = tracePaint(ctx, h, waterfallPalette(display.waterfallPalette), display.traceStyle, look, lookKey);
+	const paint = tracePaint(ctx, h, waterfallPalette(display.waterfallPalette), display.traceStyle, theme.value === 'light');
 	const step = w / levels.length;
 	ctx.save();
 	if (display.traceStyle === 'columns') {

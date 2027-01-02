@@ -5,9 +5,8 @@
    ======================================== */
 
 :root,
-/* Parts of the picture that stay dark in light mode. */
-[data-theme='light'] .fft-container:not(.plot-light),
-[data-theme='light'] .waterfall-container:not(.plot-light),
+/* These stay dark in light mode. */
+[data-theme='light'] .waterfall-container,
 [data-theme='light'] .plot-notice,
 [data-theme='light'] .discovery-panel {
 	--bg-dark: #141416;
@@ -508,7 +507,7 @@ select {
 	border-color: #ef5b5b;
 	border-radius: 9px;
 }
-.plot-light .tick {
+[data-theme='light'] .tick {
 	background: rgba(255, 255, 255, 0.8);
 	color: #3c3c46;
 }

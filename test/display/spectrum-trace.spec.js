@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { theme } from '@/app/core/theme';
 import { COLOURS_VERSION, DEFAULT_COLOURS, drawTrace } from '@/app/display/spectrum-trace';
 import { settingsMethods } from '@/app/radio/settings';
 
@@ -40,6 +41,13 @@ it('fills each column with the waterfall colour of its own level', () => {
 	expect(ctx.fill).not.toHaveBeenCalled();
 });
 
+it('keeps the waterfall colours on the white background of light mode', () => {
+	const dark = draw('columns').fills;
+	theme.value = 'light';
+	expect(draw('columns').fills).toEqual(dark);
+	theme.value = 'dark';
+});
+
 it('follows the palette with one colour, and can leave out the fill', () => {
 	const tone = draw('tone', 'blue');
 	expect(tone.gradients[0][1][1]).toBe('rgba(30, 144, 255, 0.75)');
@@ -56,15 +64,15 @@ describe('saved colours', () => {
 		settingsMethods.loadSetting.call(app);
 		return app.display;
 	}
-	const display = { waterfallPalette: 'blue', traceStyle: 'tone', lightPlot: 'white' };
+	const display = { waterfallPalette: 'blue', traceStyle: 'tone' };
 
 	it('gives way to the new defaults once', () => {
-		expect(load({ display })).toMatchObject({ waterfallPalette: 'inferno', traceStyle: 'columns', lightPlot: 'curve' });
+		expect(load({ display })).toMatchObject({ waterfallPalette: 'inferno', traceStyle: 'columns' });
 	});
 
 	it('keeps choices made since, except those that are gone', () => {
 		expect(load({ display, coloursVersion: COLOURS_VERSION })).toMatchObject(display);
-		const gone = { ...display, waterfallPalette: 'mix', traceStyle: 'red' };
+		const gone = { ...display, waterfallPalette: 'fire', traceStyle: 'red' };
 		expect(load({ display: gone, coloursVersion: COLOURS_VERSION })).toMatchObject({ waterfallPalette: 'inferno', traceStyle: 'columns' });
 	});
 });

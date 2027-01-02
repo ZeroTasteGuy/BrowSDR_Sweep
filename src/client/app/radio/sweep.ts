@@ -5,8 +5,6 @@ import { birriaCanTune, birriaLiveRange, birriaRangeNote, planDeviceSweep } from
 import { errorMessage } from '@/platform/errors';
 import type { SweepPreset } from '@/display/types';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
-import { theme } from '@/app/core/theme';
-import { LIGHT_PLOTS, plotLook } from '@/app/display/plot-look';
 import { TRACE_STYLES } from '@/app/display/spectrum-trace';
 import { WATERFALL_PALETTES } from '@/display/palettes';
 import { CHANNEL_SPAN_MHZ, channelLabel, channelPresets, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
@@ -17,13 +15,6 @@ export const sweepMethods = {
 	},
 	traceStyles() {
 		return TRACE_STYLES;
-	},
-	/** The choices for the plot in light mode; none in dark mode. */
-	lightPlots() {
-		return theme.value === 'light' ? LIGHT_PLOTS : [];
-	},
-	plotLook(this: AppInstance) {
-		return plotLook(this.display);
 	},
 	peakFadeOptions() {
 		return PEAK_FADE_OPTIONS;
