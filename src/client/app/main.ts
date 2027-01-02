@@ -257,10 +257,12 @@ function watchReceiverSettings(this: AppInstance) {
 	);
 
 	this.$watch(
-		() => this.display.waterfallPalette,
+		() => [this.display.waterfallPalette, this.display.traceStyle],
 		() => {
 			this.saveSetting();
 			applyWaterfallPalette(this);
+			// Repaints the curve, also while stopped.
+			this.applyZoomToEngine();
 		},
 	);
 

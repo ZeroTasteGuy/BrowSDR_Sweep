@@ -3,6 +3,7 @@ import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import { waterfallPalette } from '@/display/palettes';
+import { drawTrace } from './spectrum-trace';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
@@ -133,9 +134,6 @@ export const canvasMethods = {
 		drawGrid(ctx, w, h, range);
 
 		// Spectrum Data
-		ctx.save();
-		ctx.beginPath();
-
 		const pointsToDraw = Math.floor(data.length / this.view.zoomScale);
 		const startIdx = Math.floor(data.length * this.view.zoomOffset);
 		const dbRange = range.maxDB - range.minDB;
@@ -143,8 +141,9 @@ export const canvasMethods = {
 		// Decimate points so we don't draw 65k lines
 		const drawPoints = Math.min(w, pointsToDraw);
 		const factor = pointsToDraw / drawPoints;
+		const levels = new Float32Array(Math.ceil(drawPoints));
 
-		for (let i = 0; i < drawPoints; i++) {
+		for (let i = 0; i < levels.length; i++) {
 			const start = startIdx + Math.floor(i * factor);
 			const end = startIdx + Math.floor((i + 1) * factor);
 
@@ -153,47 +152,13 @@ export const canvasMethods = {
 				if (j >= data.length) break;
 				if (data[j] > valDB) valDB = data[j];
 			}
-
-			valDB = Math.max(range.minDB, Math.min(range.maxDB, valDB));
-
-			// 0 is bottom (minDB), 1 is top (maxDB)
-			const n = (valDB - range.minDB) / dbRange;
-			const y = h - h * n;
-
-			const x = (i / drawPoints) * w;
-
-			if (i === 0) {
-				ctx.moveTo(x, y);
-			} else {
-				ctx.lineTo(x, y);
-			}
+			levels[i] = (Math.max(range.minDB, Math.min(range.maxDB, valDB)) - range.minDB) / dbRange;
 		}
-		ctx.strokeStyle = 'rgba(255, 214, 214, 0.95)';
-		ctx.lineWidth = 1.0;
-		ctx.stroke();
-
-		// Fill under the trace: the accent red at the top fading out at the floor.
-		ctx.lineTo(w, h);
-		ctx.lineTo(0, h);
-		ctx.fillStyle = spectrumFill(ctx, h);
-		ctx.fill();
-		ctx.restore();
+		drawTrace(ctx, w, h, levels, this.display);
 
 		drawOverlays.call(this, w, h, range);
 	},
 };
-
-let fillCache: { ctx: CanvasRenderingContext2D; h: number; gradient: CanvasGradient } | undefined;
-function spectrumFill(ctx: CanvasRenderingContext2D, h: number) {
-	if (fillCache?.ctx === ctx && fillCache.h === h) return fillCache.gradient;
-	const gradient = ctx.createLinearGradient(0, 0, 0, h);
-	gradient.addColorStop(0, 'rgba(246, 171, 171, 0.85)');
-	gradient.addColorStop(0.35, 'rgba(239, 91, 91, 0.75)');
-	gradient.addColorStop(0.75, 'rgba(184, 38, 43, 0.5)');
-	gradient.addColorStop(1, 'rgba(90, 20, 26, 0.35)');
-	fillCache = { ctx, h, gradient };
-	return gradient;
-}
 
 /** Faint vertical quarters plus a horizontal line and label every 10 dB. */
 function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, range: { minDB: number; maxDB: number }) {

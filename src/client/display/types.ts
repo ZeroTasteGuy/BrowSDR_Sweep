@@ -47,6 +47,8 @@ export type Colour = [number, number, number];
 export interface WaterfallPalette {
 	id: string;
 	label: string;
+	/** One colour that goes with the others, for the spectrum curve. */
+	tone: Colour;
 	/** Evenly spaced colours, from the noise floor to the strongest signal. */
 	colours: Colour[];
 }

@@ -11,6 +11,7 @@ export interface DisplayState {
 	waterfallSmoothing: number;
 	/** Id of one of WATERFALL_PALETTES. */
 	waterfallPalette: string;
+	traceStyle: TraceStyle;
 	smoothingAxes: SmoothingAxes;
 	spectrumSplit: number;
 	minDB: number;
@@ -31,3 +32,14 @@ export interface SweepSelection {
 
 /** Which way waterfall smoothing averages: over time (vertical), across frequency (horizontal), or both. */
 export type SmoothingAxes = 'time' | 'both' | 'frequency';
+
+/** Colours of the spectrum curve: one colour that suits the palette, the palette by height, each column as in the waterfall, or red. */
+export type TraceStyle = 'tone' | 'height' | 'columns' | 'red';
+
+/** Ready-made colours of the spectrum curve for one height, palette and style. */
+export interface TracePaint {
+	line: CanvasGradient | string;
+	fill: CanvasGradient;
+	/** Colours by level, from the floor to the top. */
+	levels: string[];
+}

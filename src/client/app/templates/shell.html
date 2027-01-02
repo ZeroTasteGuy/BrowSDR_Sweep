@@ -137,6 +137,11 @@
 							<option v-for="palette in waterfallPalettes()" :key="palette.id" :value="palette.id">{{ palette.label }}</option>
 						</UiSelect>
 					</UiFormRow>
+					<UiFormRow label="Curve">
+						<UiSelect v-model="display.traceStyle" title="Colours of the curve above the waterfall. One colour suits the waterfall colours. By level colours each height as the waterfall shows that strength. Like waterfall fills each frequency with its waterfall colour.">
+							<option v-for="style in traceStyles()" :key="style.value" :value="style.value">{{ style.label }}</option>
+						</UiSelect>
+					</UiFormRow>
 					<template v-if="sweep.enabled">
 						<UiFormRow label="Start">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>

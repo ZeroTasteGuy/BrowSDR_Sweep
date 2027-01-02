@@ -1,6 +1,7 @@
 import type { AutoGainMode } from '@/radio/types';
 import type { AutoGainPreset } from '@/app/radio/types';
 import type { FpvBand, SweepPreset } from '@/display/types';
+import type { TraceStyle } from '@/app/display/types';
 import type { SweepPlan } from '@/devices/hackrf/types';
 import type { UiMenuGroup } from '@/ui/menus/types';
 import type { BleMessage } from '@/worker/decoders/ble/types';
@@ -165,6 +166,7 @@ export interface ReceiverMethods {
 	sweepRangeNote(): string;
 	peakFadeOptions(): Array<{ value: number; label: string }>;
 	waterfallPalettes(): WaterfallPalette[];
+	traceStyles(): Array<{ value: TraceStyle; label: string }>;
 	sweepPresets(): SweepPreset[];
 	sweepPresetGroups(): Array<{ label: string; presets: SweepPreset[] }>;
 	fpvBands(): FpvBand[];
