@@ -33,7 +33,7 @@ export const AllVariants: Story = {
 		components: { UiButton },
 		setup: () => ({
 			variants: Object.keys(buttonVariants),
-			icons: ['icon', 'copy', 'bookmark', 'jump', 'edit', 'delete', 'io', 'vfo-remove', 'vfo-mute', 'solo', 'search-clear'],
+			icons: ['icon', 'bookmark', 'jump', 'edit', 'delete', 'io', 'vfo-remove', 'vfo-mute', 'solo', 'search-clear'],
 		}),
 		template: `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px">
 			<div v-for="variant in variants" :key="variant" style="min-height:100px;padding:14px;border:1px solid var(--border);border-radius:6px;background:var(--bg-panel)">

@@ -9,7 +9,7 @@ afterEach(() => vi.useRealTimers());
 it('offers the ways to connect, says why the last connection ended, and goes away once connected', async () => {
 	const wrapper = mount(ReceiverView, { shallow: false });
 	const screen = wrapper.get('.start-screen');
-	expect(screen.findAll('button')).toHaveLength(3);
+	expect(screen.findAll('button')).toHaveLength(2);
 	expect(screen.find('[role=alert]').exists()).toBe(false);
 	await wrapper.setData({ connectProblem: 'BirriaSweep is not running.' });
 	expect(screen.get('[role=alert]').text()).toBe('BirriaSweep is not running.');

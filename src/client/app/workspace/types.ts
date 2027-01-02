@@ -1,31 +1,23 @@
 import type { Vfo } from '@/app/core/types';
 import type { Component, WatchOptions, WatchStopHandle } from 'vue';
 import type { AppInstance } from '@/app/core/receiver.types';
-import type { CapabilityIssue } from '@/platform/types';
-import type { ReceiverInventory } from '@/remote/types';
 
 export interface ReceiverEntry {
 	id: string;
 	label: string;
 	settingsKey: string;
 	status: string;
-	remote?: boolean;
 	deviceLabel?: string;
 }
 export interface WorkspaceData {
 	receivers: ReceiverEntry[];
 	selectedId: string;
-	mode: string;
 	error: string;
-	remoteStatus: string;
-	shareLink: string;
 	controller: WorkspaceInstance | null;
-	remoteCapabilityIssue: CapabilityIssue | null;
 	bookmarks: Bookmark[];
 }
 export interface WorkspaceInstance extends WorkspaceData {
 	_removeUsbListener?: () => void;
-	_disconnecting?: boolean;
 	$nextTick(callback?: () => void): Promise<void>;
 	$watch<T>(source: () => T, callback: () => void, options?: WatchOptions): WatchStopHandle;
 	updateMediaSession(): void;
@@ -36,14 +28,6 @@ export interface WorkspaceInstance extends WorkspaceData {
 	isDeviceConnected(device: USBDevice): boolean;
 	connectDevice(source: AppInstance, device: USBDevice | 'mock' | 'birria'): Promise<void>;
 	removeReceiver(id: string): Promise<void>;
-	broadcastReceivers(clientId?: string): void;
-	attachHostReceiver(app: AppInstance): Promise<void>;
-	startSharing(): Promise<void>;
-	stopSharing(): Promise<void>;
-	regenerateShareCode(): Promise<void>;
-	connectRemote(hostId: string): Promise<void>;
-	applyReceivers(inventory: ReceiverInventory[], hostId: string): Promise<void>;
-	disconnectRemote(): Promise<void>;
 }
 export type ReceiverComponent = Component;
 export type ReceiverInstance = AppInstance;

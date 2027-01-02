@@ -15,7 +15,6 @@ it('shows reset only for changed gains and hides it after resetting', async () =
 		deviceCapabilities: new HackRFDevice(),
 		gains: { LNA: 32, VGA: 22, 'Amp (14dB)': 1 },
 		autoGain: { active: false },
-		remoteMode: 'none',
 	});
 	const wrapper = mount(GainReset, { global: { provide: { receiver } } });
 	expect(wrapper.get('button').attributes('aria-label')).toBe('Reset gains');

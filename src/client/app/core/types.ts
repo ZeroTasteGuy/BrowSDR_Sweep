@@ -68,3 +68,6 @@ export type VfoConflictOption = { centerFreq: number; description: string } | nu
 export type VfoConflictSubsetOption = { centerFreq: number; description: string; excludedVfos: number[] } | null;
 
 export type Theme = 'dark' | 'light';
+
+/** A status in the header. */
+export type Pill = { id: string; text: string; tone: string; title: string };

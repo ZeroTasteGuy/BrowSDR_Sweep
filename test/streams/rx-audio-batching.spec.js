@@ -29,7 +29,6 @@ async function createStream(vfoCount = 1) {
 		device: { setSampleRate: vi.fn(), setFrequency: vi.fn(), startRx: vi.fn() },
 		setSpectrumFps: vi.fn(),
 		setWhisperEnabled: Backend.prototype.setWhisperEnabled,
-		_reinitRemoteClientWorkers: vi.fn(),
 	};
 	await startRxStream(backend, { centerFreq: 95, sampleRate: 61440000, fftSize: 65536 }, null, audio, whisper, null);
 	for (let index = 1; index < vfoCount; index++) {

@@ -142,7 +142,6 @@ function appWithLevel(readLevel = () => level(), amp = 0) {
 		vfos: [{ enabled: false, volume: 0 }],
 		running: true,
 		connected: true,
-		remoteMode: 'none',
 		deviceCapabilities: { deviceType: 'hackrf' },
 		saveSetting: vi.fn(),
 		$nextTick: nextTick,
@@ -238,7 +237,7 @@ describe('HackRF one-shot automatic gain lifecycle', () => {
 		expect(app.backend.setGains).toHaveBeenCalledTimes(2);
 		expect(app.gains).toEqual({ LNA: 16, VGA: 16, 'Amp (14dB)': 0 });
 	});
-	it('holds settled gains and offers no adjustment for unsupported or remote devices', async () => {
+	it('holds settled gains and offers no adjustment for unsupported devices or viewers', async () => {
 		const app = appWithLevel();
 		const run = app.autoSetGains();
 		await vi.advanceTimersByTimeAsync(3000);
@@ -250,7 +249,7 @@ describe('HackRF one-shot automatic gain lifecycle', () => {
 		await app.autoSetGains();
 		expect(app.backend.setGains).toHaveBeenCalledOnce();
 		app.deviceCapabilities.deviceType = 'hackrf';
-		app.remoteMode = 'client';
+		app.viewer = true;
 		await app.autoSetGains();
 		expect(app.backend.setGains).toHaveBeenCalledOnce();
 	});

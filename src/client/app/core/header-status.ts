@@ -1,5 +1,14 @@
 import { computed, defineComponent, inject } from 'vue';
 import type { AppInstance } from '@/app/core/receiver.types';
+import type { Pill } from '@/app/core/types';
+
+function sharePills(receiver: AppInstance): Pill[] {
+	if (receiver.viewer) return [{ id: 'share', text: 'watching', tone: 'warn', title: 'You see what the computer with the stick receives' }];
+	if (!receiver.share?.on) return [];
+	const { viewers } = receiver.share;
+	const title = 'Everyone on your local network can watch. Switch it off under Source, Sharing.';
+	return [{ id: 'share', text: viewers ? `shared · ${viewers}` : 'shared', tone: 'warn', title }];
+}
 
 /** Small status pills on the right of the header: device, reception, sweep rate and gain. */
 export default defineComponent({
@@ -12,9 +21,8 @@ export default defineComponent({
 		if (!receiver) throw new Error('HeaderStatus requires a receiver');
 		const pills = computed(() => {
 			const r = receiver;
-			const list: Array<{ id: string; text: string; tone: string; title: string }> = [];
-			if (r.remoteMode !== 'none')
-				list.push({ id: 'remote', text: r.remoteMode === 'host' ? 'sharing' : 'remote', tone: 'warn', title: r.remoteStatus || 'Remote' });
+			const list: Pill[] = [];
+			list.push(...sharePills(r));
 			if (!r.connected) list.push({ id: 'device', text: 'no SDR', tone: 'bad', title: 'Add an SDR from the Source section' });
 			else list.push({ id: 'device', text: r.info.boardName || 'SDR', tone: 'good pill-device', title: 'Connected device' });
 			if (r.connected) {

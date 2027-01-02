@@ -17,13 +17,13 @@
 				v-for="channel in channels"
 				:key="channel.channel"
 				variant="transcript"
-				:disabled="receiver.ble.scanning || receiver.ble.tuning || receiver.remoteMode === 'client'"
+				:disabled="receiver.ble.scanning || receiver.ble.tuning"
 				@click="receiver.tuneBleChannel(channel.channel).catch(error => receiver.showMsg(String(error)))"
 				>Tune {{ channel.channel }}</UiButton
 			>
 			<UiButton
 				variant="transcript"
-				:disabled="!receiver.running || receiver.remoteMode === 'client' || receiver.ble.tuning"
+				:disabled="!receiver.running || receiver.ble.tuning"
 				@click="receiver.ble.scanning ? receiver.stopBleScan() : receiver.startBleScan()"
 				>{{ receiver.ble.scanning ? 'Stop scan' : 'Scan all channels' }}</UiButton
 			>

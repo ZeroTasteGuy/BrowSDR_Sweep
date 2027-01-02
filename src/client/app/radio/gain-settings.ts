@@ -50,9 +50,9 @@ export default defineComponent({
 		const controls = computed(() => receiver.deviceCapabilities?.gainControls?.filter(isGain) ?? []);
 		return {
 			receiver,
-			changed: computed(() => receiver.remoteMode !== 'client' && controls.value.some((gc) => receiver.gains[gc.name] !== gc.default)),
+			changed: computed(() => controls.value.some((gc) => receiver.gains[gc.name] !== gc.default)),
 			reset() {
-				if (receiver.autoGain.active || receiver.remoteMode === 'client') return;
+				if (receiver.autoGain.active) return;
 				for (const gc of controls.value) receiver.gains[gc.name] = gc.default;
 			},
 		};

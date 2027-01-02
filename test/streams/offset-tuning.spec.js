@@ -110,7 +110,6 @@ describe('offset tuning', () => {
 			device,
 			setSpectrumFps: vi.fn(),
 			setWhisperEnabled: Backend.prototype.setWhisperEnabled,
-			_reinitRemoteClientWorkers: vi.fn(),
 			_spectrumFps: 20,
 		};
 		const spectrum = vi.fn();

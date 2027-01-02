@@ -75,37 +75,7 @@ describe('stereo PCM delivery', () => {
 		new DataView(packet).setUint32(4, 99, true);
 		expect(() => unpackAudio(packet)).toThrow('Invalid stereo audio packet');
 	});
-	it('delivers remote stereo to playback and downmixes for transcription', async () => {
-		const backend = new Backend();
-		backend._remoteClientAudioCb = vi.fn();
-		backend._remoteClientWhisperCb = vi.fn();
-		backend._whisperEnabled = true;
-		backend.vfoParams = [{ freq: 95 }];
-		const pcm = interleave(2400, 0.2, 0.6);
-		await backend.feedRemoteAudioChunk(packAudio(pcm, 2));
-		expect(backend._remoteClientAudioCb).toHaveBeenCalledWith(pcm, 2);
-		const mono = backend._remoteClientWhisperCb.mock.calls[0][2];
-		expect(mono.length).toBe(2400);
-		expect(mono[0]).toBeCloseTo(0.4);
-	});
-	it('mixes remote mono and stereo without swapping channels', () => {
-		const backend = new Backend();
-		const state = backend._getOrCreateClientState('client');
-		state.workers = [{}, {}];
-		state.params = [
-			{ enabled: true, volume: 100 },
-			{ enabled: true, volume: 100 },
-		];
-		state.audioQueues = [0, 1].map(() => ({ queue: new Float32Array(24000), len: 0 }));
-		backend._remoteHostAudioCb = vi.fn();
-		backend._queueRemoteAudio('client', 0, interleave(2400, 0.2, 0.6), 2);
-		backend._queueRemoteAudio('client', 1, new Float32Array(2400).fill(0.1), 1);
-		const [, pcm, channels] = backend._remoteHostAudioCb.mock.calls[0];
-		expect(channels).toBe(2);
-		expect(pcm.length).toBe(4800);
-		expect(pcm[0]).toBeCloseTo(0.3);
-		expect(pcm[1]).toBeCloseTo(0.7);
-	});
+
 	it('schedules two browser channels at 48 kHz with correct playback duration', () => {
 		const channels = [new Float32Array(2400), new Float32Array(2400)];
 		const source = { connect: vi.fn(), start: vi.fn() };

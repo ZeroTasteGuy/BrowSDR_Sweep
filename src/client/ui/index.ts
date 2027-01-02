@@ -11,7 +11,6 @@ export { default as UiChevron } from './indicators/UiChevron';
 export { default as UiPanelHeader } from './layout/UiPanelHeader';
 export { default as UiPanel } from './layout/UiPanel';
 export { default as UiDialog } from './dialogs/UiDialog';
-export { default as UiLock } from './indicators/UiLock';
 export { default as UiBadge } from './feedback/UiBadge';
 export { default as UiSnackbar } from './feedback/UiSnackbar';
 export { default as UiFrequencyDisplay } from './indicators/UiFrequencyDisplay';

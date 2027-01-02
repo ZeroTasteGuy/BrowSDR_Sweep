@@ -67,7 +67,6 @@ function appWithLevel(readLevel = () => level()) {
 		vfos: [{ enabled: false, volume: 0 }],
 		running: true,
 		connected: true,
-		remoteMode: 'none',
 		deviceCapabilities: { deviceType: 'limesdr' },
 		saveSetting: vi.fn(),
 		$nextTick: nextTick,

@@ -132,13 +132,12 @@ describe('BLE receiver tools', () => {
 		expect(wrapper.vm.backend.setFrequency).toHaveBeenCalledTimes(4);
 		expect(wrapper.vm.vfos[0].ble).toBe(false);
 	});
-	it('allows local and host tuning while frequency changes are locked for remote clients', async () => {
+	it('tunes to a channel and scans from there', async () => {
 		vi.useFakeTimers();
 		await setup();
-		await wrapper.setData({ locks: { centerFreq: true }, view: { ...wrapper.vm.view, locked: false } });
+		await wrapper.setData({ view: { ...wrapper.vm.view, locked: false } });
 		expect(await wrapper.vm.tuneBleChannel(38)).toBe(true);
 		expect(wrapper.vm.radio.centerFreq).toBe(2426);
-		await wrapper.setData({ remoteMode: 'host' });
 		await wrapper.vm.startBleScan();
 		expect(wrapper.vm.ble.scanning).toBe(true);
 		await vi.advanceTimersByTimeAsync(1000);
@@ -146,17 +145,11 @@ describe('BLE receiver tools', () => {
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(wrapper.vm.vfos[0].freq).toBe(2480);
 		expect(wrapper.vm.ble.scanning).toBe(true);
-		expect(wrapper.vm.locks.centerFreq).toBe(true);
 	});
-	it('keeps remote client tuning on the host and reports active gain adjustment accurately', async () => {
+	it('reports active gain adjustment accurately', async () => {
 		await setup();
 		wrapper.vm.showMsg = vi.fn();
-		await wrapper.setData({ remoteMode: 'client', locks: { centerFreq: false } });
-		expect(await wrapper.vm.tuneBleChannel(37)).toBe(false);
-		expect(wrapper.vm.showMsg).toHaveBeenLastCalledWith('Tune the host receiver to a BLE channel, then enable decoding.');
-		await wrapper.vm.startBleScan();
-		expect(wrapper.vm.ble.scanning).toBe(false);
-		await wrapper.setData({ remoteMode: 'none', autoGain: { ...wrapper.vm.autoGain, active: true } });
+		await wrapper.setData({ autoGain: { ...wrapper.vm.autoGain, active: true } });
 		expect(await wrapper.vm.tuneBleChannel(37)).toBe(false);
 		expect(wrapper.vm.showMsg).toHaveBeenLastCalledWith('Finish or cancel automatic gain adjustment before tuning BLE.');
 		expect(wrapper.vm.backend.setFrequency).not.toHaveBeenCalled();

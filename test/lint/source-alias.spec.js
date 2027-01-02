@@ -40,12 +40,12 @@ tester.run('source-alias', sourceAliasRule, {
 		},
 		{
 			filename,
-			code: "vi.mock('../../remote/webrtc', () => ({}));",
-			output: "vi.mock('@/remote/webrtc', () => ({}));",
+			code: "vi.mock('../../platform/data', () => ({}));",
+			output: "vi.mock('@/platform/data', () => ({}));",
 			errors: [{ messageId: 'useAlias' }],
 		},
 		{
-			filename: path.join(sourceAlias['@'], '../../test/remote/example.spec.js'),
+			filename: path.join(sourceAlias['@'], '../../test/radio/example.spec.js'),
 			code: "import { value } from '../../src/client/platform/data';",
 			output: "import { value } from '@/platform/data';",
 			errors: [{ messageId: 'useAlias' }],

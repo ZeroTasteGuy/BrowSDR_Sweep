@@ -25,7 +25,6 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Edit: Story = { args: { variant: 'edit', title: 'Edit Bookmark' } };
 export const Import: Story = { args: { variant: 'import', title: 'Import Bookmarks' } };
-export const Clients: Story = { args: { variant: 'clients', title: 'Connected Clients' } };
 export const About: Story = { args: { variant: 'about', title: 'About BrowSDR' } };
 export const DevicePicker: Story = {
 	args: { title: 'Add SDR', bodyVariant: 'flush' },

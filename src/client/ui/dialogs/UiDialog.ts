@@ -10,7 +10,6 @@ export const dialogVariants = {
 	default: '',
 	edit: 'bookmark-edit-dialog',
 	import: 'bm-import-dialog',
-	clients: 'remote-clients-dialog',
 	about: 'about-dialog',
 } as const;
 

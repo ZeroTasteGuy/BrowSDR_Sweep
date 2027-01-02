@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { coreCapabilityIssues, localUsbIssue, remoteConnectionIssue } from '@/platform/browser-capabilities';
+import { coreCapabilityIssues, localUsbIssue } from '@/platform/browser-capabilities';
 import { UiNotice } from '@/ui';
-import { createWorkspace } from '@/app/workspace/workspace';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -11,16 +10,6 @@ afterEach(() => {
 });
 
 describe('browser capability checks', () => {
-	it.each([true, false])('only recommends Mock SDR in development (DEV=%s)', (development) => {
-		vi.stubEnv('DEV', development);
-		vi.stubGlobal('navigator', {});
-		vi.stubGlobal('RTCPeerConnection', undefined);
-		vi.stubGlobal('isSecureContext', false);
-		const secureMessage = localUsbIssue()?.message;
-		vi.stubGlobal('isSecureContext', true);
-		const messages = [secureMessage, localUsbIssue()?.message, remoteConnectionIssue()?.message];
-		for (const message of messages) expect(message?.includes('Mock SDR')).toBe(development);
-	});
 	it('distinguishes HTTPS requirements from missing WebUSB', () => {
 		vi.stubGlobal('isSecureContext', false);
 		expect(localUsbIssue()?.title).toContain('secure connection');
@@ -53,30 +42,12 @@ describe('browser capability checks', () => {
 			'WebGL is unavailable',
 		]);
 	});
-	it('checks remote requirements independently of WebUSB', () => {
-		vi.stubGlobal('navigator', {});
-		vi.stubGlobal('RTCPeerConnection', vi.fn());
-		expect(remoteConnectionIssue()).toBeNull();
-		vi.stubGlobal('RTCPeerConnection', undefined);
-		expect(remoteConnectionIssue()?.href).toBe('https://caniuse.com/rtcpeerconnection');
-	});
-	it('stops a share-link connection before tearing down local receivers if WebRTC is missing', async () => {
-		vi.stubGlobal('RTCPeerConnection', undefined);
-		const options = createWorkspace({});
-		const workspace = { ...options.data(), stopSharing: vi.fn(), removeReceiver: vi.fn() };
-		await options.methods.connectRemote.call(
-			workspace as unknown as Parameters<typeof options.methods.connectRemote.call>[0],
-			'share-code',
-		);
-		expect(workspace.remoteCapabilityIssue?.href).toBe('https://caniuse.com/rtcpeerconnection');
-		expect(workspace.mode).toBe('none');
-		expect(workspace.stopSharing).not.toHaveBeenCalled();
-	});
+
 	it('renders accessible guidance and a safe external support link', () => {
 		const wrapper = mount(UiNotice, {
 			props: {
 				title: 'WebUSB is unavailable',
-				message: 'Try a remote receiver.',
+				message: 'Use Chrome or Edge.',
 				href: 'https://caniuse.com/webusb',
 				linkLabel: 'Supported browsers',
 			},

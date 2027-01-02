@@ -50,8 +50,8 @@ Enjoy the power of a desktop SDR platform fully within your web browser.
   Instantly decode station name, programme type, and radiotext on WFM signals.
 - **🎛️ Full DSP Toolset**
   Control squelch, noise reduction, de-emphasis, and stereo output per VFO.
-- **🌐 Remote Access**
-  Share all connected SDRs with others through one WebRTC link using PeerJS. Each remote user has independent VFOs on every receiver.
+- **🌐 Local Sharing**
+  Let other devices in your network watch what the Wi-Fi stick receives, in Sweep and Normal (Source, "Sharing", "Local network"). Off by default, and only the computer with the stick can change anything. Needs the BirriaSweep bridge; the HackRF runs inside the browser and can't be shared.
 - **📡 Multiple SDRs at Once**
   Connect any number of compatible SDRs, including mixed device families. Each receiver has independent tuning, sample rate, gains, waterfall, and VFOs. Switch receiver tabs while audio from all enabled VFOs continues playing.
   Device settings stay in separate saved slots when USB serial numbers collide. WebUSB cannot distinguish identical devices across reloads if their enumeration order changes; assign unique serial numbers when possible for reliable physical-device matching.

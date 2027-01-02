@@ -30,14 +30,12 @@ It is **not a vessel registry**. Names and voyage details come from received rad
 messages. Country lookup does not imply the vessel's current location, owner or
 registration history. See [database hosting](databases.md) for storage and refreshes.
 
-Remote receivers forward AIS snapshots for each client's configured VFO, including
-muted VFOs. Old worker messages are rejected after removal, restart or retuning.
+Old worker messages are rejected after removal, restart or retuning.
 IQ discontinuities discard partial packets; no error correction or bit repair is
 applied to failed CRCs.
 
 Automated tests cover synthetic Gaussian-shaped IQ through the production WASM
-channelizer, corrupt frames, chunk boundaries, IQ gaps, message fields, remote
-routing and UI controls. These do not establish reception sensitivity or successful
+channelizer, corrupt frames, chunk boundaries, IQ gaps, message fields and UI controls. These do not establish reception sensitivity or successful
 reception of actual vessels. Real radio verification needs traffic within range.
 
 Live verification on 9 October 2026 received vessel positions and static names

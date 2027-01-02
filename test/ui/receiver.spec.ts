@@ -263,13 +263,7 @@ describe('receiver uses the shared UI', () => {
 		expect(connectDevice).not.toHaveBeenCalled();
 		expect(open).not.toHaveBeenCalled();
 	});
-	it('does not open the USB picker for remote clients', async () => {
-		wrapper = mount(ReceiverView, { attachTo: document.body });
-		await wrapper.setData({ remoteMode: 'client' });
-		await wrapper.vm.connect();
-		expect(wrapper.find('.ui-notice').exists()).toBe(false);
-		expect(wrapper.vm.devicePicker.show).toBe(false);
-	});
+
 	it('keeps USB permission errors separate from compatibility guidance', async () => {
 		vi.stubGlobal('isSecureContext', true);
 		vi.stubGlobal('navigator', { usb: { getDevices: vi.fn().mockRejectedValue(new Error('Permission denied')), requestDevice: vi.fn() } });
@@ -281,16 +275,7 @@ describe('receiver uses the shared UI', () => {
 		expect(wrapper.vm.usbCapabilityIssue).toBeNull();
 		expect(message).toHaveBeenCalledWith('USB access failed: Permission denied');
 	});
-	it('opens the remote dialog and keeps its native input model connected', async () => {
-		wrapper = mount(ReceiverView, { attachTo: document.body });
-		const connect = wrapper.findAll('button').find((button) => button.text() === 'Connect Remote')!;
-		await connect.trigger('click');
-		const input = wrapper.find('[role=dialog] input');
-		await input.setValue('sample-share-code');
-		expect(wrapper.vm.remoteConnectId).toBe('sample-share-code');
-		await input.trigger('keyup', { key: 'Escape' });
-		expect(wrapper.find('[role=dialog]').exists()).toBe(false);
-	});
+
 	it('updates radio numbers and preserves collapse state through the panel component', async () => {
 		wrapper = mount(ReceiverView, { attachTo: document.body });
 		await wrapper.setData({ connected: true });
@@ -380,7 +365,7 @@ describe('receiver uses the shared UI', () => {
 		await wrapper.setData({ running: false });
 		expect(wrapper.get('select[aria-label="Receive Mode"]').attributes('disabled')).toBeUndefined();
 	});
-	it('hides diagnostic reception in production and remote sessions, retaining advanced USB format', async () => {
+	it('hides diagnostic reception in production, retaining advanced USB format', async () => {
 		vi.stubEnv('DEV', false);
 		wrapper = mount(ReceiverView);
 		await wrapper.setData({
@@ -394,22 +379,15 @@ describe('receiver uses the shared UI', () => {
 		});
 		expect(wrapper.find('select[aria-label="Receive Mode"]').exists()).toBe(false);
 		expect(wrapper.find('select[aria-label="USB Format"]').exists()).toBe(true);
-		vi.stubEnv('DEV', true);
-		await wrapper.setData({ remoteMode: 'client' });
-		expect(wrapper.find('select[aria-label="Receive Mode"]').exists()).toBe(false);
 	});
-	it('updates numeric gain switches and keeps client locks read-only', async () => {
+	it('updates numeric gain switches', async () => {
 		wrapper = mount(ReceiverView, { attachTo: document.body });
 		await wrapper.setData({
 			connected: true,
-			remoteMode: 'client',
 			deviceCapabilities: { deviceType: 'hackrf', sampleRates: [2000000], gainControls: [{ name: 'Amp', type: 'toggle' }] },
 			gains: { Amp: 0 },
-			locks: { centerFreq: true, sampleRate: true, Amp: false },
 		});
 		await wrapper.find('.checkbox input').setValue(true);
 		expect(wrapper.vm.gains.Amp).toBe(1);
-		await wrapper.find('.lock-btn').trigger('click');
-		expect(wrapper.vm.locks.centerFreq).toBe(true);
 	});
 });

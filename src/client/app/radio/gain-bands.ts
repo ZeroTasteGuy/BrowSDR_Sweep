@@ -36,17 +36,17 @@ export function watchGainBands(this: AppInstance) {
 	this.$watch(
 		() => currentGainBandKey(this),
 		(key: string) => {
-			if (previous && this.remoteMode !== 'client') this.gainsByBand[previous] = bandGains(this);
+			if (previous) this.gainsByBand[previous] = bandGains(this);
 			previous = key;
 			const saved = key && this.gainsByBand[key];
-			if (saved && this.remoteMode !== 'client') void this.setGainsFromCode(saved);
+			if (saved) void this.setGainsFromCode(saved);
 		},
 	);
 	this.$watch(
 		() => [this.gains, this.autoGain.active],
 		() => {
 			const key = currentGainBandKey(this);
-			if (key && key === previous && !this.autoGain.active && this.remoteMode !== 'client') this.gainsByBand[key] = bandGains(this);
+			if (key && key === previous && !this.autoGain.active) this.gainsByBand[key] = bandGains(this);
 		},
 		{ deep: true },
 	);

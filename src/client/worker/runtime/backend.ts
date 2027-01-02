@@ -13,8 +13,6 @@ import type {
 	BleCallback,
 	AcarsCallback,
 	DsdCallback,
-	HostCallback,
-	HostStats,
 } from '@/worker/runtime/callbacks.types';
 import type { DspAudio } from '@/worker/runtime/dsp-messages.types';
 import type { IqDispatcher } from '@/worker/streams/iq-dispatch';
@@ -50,41 +48,13 @@ import '@/devices/rtlsdr/device';
 import '@/devices/airspy';
 import '@/devices/airspyhf';
 import '@/devices/limesdr/device';
-import {
-	setRemoteHostCallback,
-	setRemoteHostFftCallback,
-	setRemoteHostAudioCallback,
-	setRemoteHostStatsCallback,
-	setRemoteHostPocsagCallback,
-	setRemoteHostPocsagStatusCallback,
-	setRemoteHostRdsCallback,
-	setRemoteHostRtl433Callback,
-	setRemoteHostAdsbCallback,
-	setRemoteHostAisCallback,
-	setRemoteHostRadiosondeCallback,
-	setRemoteHostBleCallback,
-	setRemoteHostAcarsCallback,
-	setRemoteHostSquelchCallback,
-	_ensureRemoteClients,
-	_getOrCreateClientState,
-	addRemoteClient,
-	setRemoteSharedChannelization,
-	removeRemoteClient,
-	setRemoteVfoParams,
-	addRemoteVfo,
-	removeRemoteVfo,
-	_queueRemoteAudio,
-	_mixAndEmitRemoteAudio,
-	_reinitRemoteClientWorkers,
-	initRemoteClient,
-	feedRemoteAudioChunk,
-} from '@/worker/streams/remote-clients';
 import { startRxStream } from '@/worker/streams/rx-stream';
 import { BirriaBridgeDevice } from '@/devices/birria/device';
+import type { SharedView, ShareStatus } from '@/devices/birria/types';
 import { startSweepStream } from '@/worker/streams/sweep-stream';
 import type { SweepStreamOpts } from '@/worker/streams/types';
 import type { SweepPlan } from '@/devices/hackrf/types';
-import type { VfoParams, VfoState, PerfCounters, RxStreamOpts, RemoteClientState, DeviceOpenOpts } from './types';
+import type { VfoParams, VfoState, PerfCounters, RxStreamOpts, DeviceOpenOpts } from './types';
 import { displayToDeviceFrequencyHz } from '@/radio/frequency-shift';
 import { selectUsbDevice } from '@/radio/usb-device-selection';
 
@@ -130,26 +100,6 @@ export class Backend {
 	_mixBuf?: Float32Array;
 	_latchedSquelchOpen?: boolean[];
 
-	// Remote client state
-	_remoteHostCb?: SamplesCallback;
-	_remoteHostFftCb?: SamplesCallback;
-	_remoteHostAudioCb?: HostCallback<Parameters<AudioCallback>>;
-	_remoteHostStatsCb?: HostCallback<[HostStats]>;
-	_remoteClients?: Map<string, RemoteClientState>;
-	_remoteHostPocsagCb?: HostCallback<Parameters<PocsagCallback>>;
-	_remoteHostPocsagStatusCb?: HostCallback<Parameters<PocsagStatusCallback>>;
-	_remoteHostRdsCb?: HostCallback<Parameters<RdsCallback>>;
-	_remoteHostBleCb?: HostCallback<Parameters<BleCallback>>;
-	_remoteHostAisCb?: HostCallback<Parameters<AisCallback>>;
-	_remoteHostRadiosondeCb?: HostCallback<Parameters<RadiosondeCallback>>;
-	_remoteHostAcarsCb?: HostCallback<Parameters<AcarsCallback>>;
-	_remoteHostAdsbCb?: HostCallback<Parameters<AdsbCallback>>;
-	_remoteHostRtl433Cb?: HostCallback<Parameters<Rtl433Callback>>;
-	_remoteHostSquelchCb?: HostCallback<[boolean[]]>;
-	_remoteClientCb?: ((data: ArrayBufferView) => void) | null;
-	_remoteClientAudioCb?: AudioCallback;
-	_remoteClientWhisperCb?: WhisperCallback | null;
-
 	constructor() {}
 
 	async init(): Promise<void> {
@@ -157,10 +107,10 @@ export class Backend {
 		this.wasm = await init();
 	}
 
-	async open(opts?: DeviceOpenOpts | 'mock' | 'birria', bridgeUrl?: string): Promise<boolean> {
+	async open(opts?: DeviceOpenOpts | 'mock' | 'birria', bridgeUrl?: string, viewer = false): Promise<boolean> {
 		if (this.device) throw new Error('A device is already connected to this receiver');
 		if (opts === 'birria') {
-			const device = new BirriaBridgeDevice(bridgeUrl);
+			const device = new BirriaBridgeDevice(bridgeUrl, viewer);
 			await device.open();
 			this.device = device;
 			return true;
@@ -214,35 +164,6 @@ export class Backend {
 		};
 	}
 
-	// Remote client methods (imported from remote-clients.ts)
-	setRemoteHostCallback = setRemoteHostCallback.bind(this);
-	setRemoteHostFftCallback = setRemoteHostFftCallback.bind(this);
-	setRemoteHostAudioCallback = setRemoteHostAudioCallback.bind(this);
-	setRemoteHostStatsCallback = setRemoteHostStatsCallback.bind(this);
-	setRemoteHostPocsagCallback = setRemoteHostPocsagCallback.bind(this);
-	setRemoteHostPocsagStatusCallback = setRemoteHostPocsagStatusCallback.bind(this);
-	setRemoteHostRdsCallback = setRemoteHostRdsCallback.bind(this);
-	setRemoteHostBleCallback = setRemoteHostBleCallback.bind(this);
-	setRemoteHostAisCallback = setRemoteHostAisCallback.bind(this);
-	setRemoteHostRadiosondeCallback = setRemoteHostRadiosondeCallback.bind(this);
-	setRemoteHostAcarsCallback = setRemoteHostAcarsCallback.bind(this);
-	setRemoteHostAdsbCallback = setRemoteHostAdsbCallback.bind(this);
-	setRemoteHostRtl433Callback = setRemoteHostRtl433Callback.bind(this);
-	setRemoteHostSquelchCallback = setRemoteHostSquelchCallback.bind(this);
-	_ensureRemoteClients = _ensureRemoteClients.bind(this);
-	_getOrCreateClientState = _getOrCreateClientState.bind(this);
-	addRemoteClient = addRemoteClient.bind(this);
-	setRemoteSharedChannelization = setRemoteSharedChannelization.bind(this);
-	removeRemoteClient = removeRemoteClient.bind(this);
-	setRemoteVfoParams = setRemoteVfoParams.bind(this);
-	addRemoteVfo = addRemoteVfo.bind(this);
-	removeRemoteVfo = removeRemoteVfo.bind(this);
-	_queueRemoteAudio = _queueRemoteAudio.bind(this);
-	_mixAndEmitRemoteAudio = _mixAndEmitRemoteAudio.bind(this);
-	_reinitRemoteClientWorkers = _reinitRemoteClientWorkers.bind(this);
-	initRemoteClient = initRemoteClient.bind(this);
-	feedRemoteAudioChunk = feedRemoteAudioChunk.bind(this);
-
 	async startRxStream(
 		opts: RxStreamOpts,
 		spectrumCallback: SamplesCallback,
@@ -293,6 +214,24 @@ export class Backend {
 
 	setReceivingCallback(callback: (receiving: boolean) => void): void {
 		if (this.device) this.device.onReceiving = (receiving) => void callback(receiving);
+	}
+
+	/** Called at once with what the bridge has said so far, then on every change. */
+	setShareCallback(callback: (status: ShareStatus) => void): void {
+		if (!(this.device instanceof BirriaBridgeDevice)) return;
+		this.device.onShare = (status) => void callback(status);
+		if (this.device.share) this.device.onShare(this.device.share);
+	}
+
+	/** As setShareCallback, for the range that a viewer is to show. */
+	setViewCallback(callback: (view: SharedView | null) => void): void {
+		if (!(this.device instanceof BirriaBridgeDevice)) return;
+		this.device.onView = (view) => void callback(view);
+		if (this.device.view !== undefined) this.device.onView(this.device.view);
+	}
+
+	async setSharing(on: boolean): Promise<void> {
+		if (this.device instanceof BirriaBridgeDevice) await this.device.setSharing(on);
 	}
 
 	getDspStats() {
@@ -420,22 +359,6 @@ export class Backend {
 				}
 			}
 		}
-
-		if (this._remoteClients) {
-			for (const rc of this._remoteClients.values()) {
-				if (rc.workers && rc.params) {
-					for (let i = 0; i < rc.workers.length; i++) {
-						if (rc.workers[i]) {
-							rc.workers[i]!.postMessage({
-								type: 'configure',
-								params: rc.params[i],
-								centerFreq: this._centerFreq,
-							});
-						}
-					}
-				}
-			}
-		}
 	}
 
 	async setGain(name: string, value: number): Promise<void> {
@@ -485,10 +408,6 @@ export class Backend {
 		}
 		this.dspWorkers?.forEach((worker) => worker?.terminate());
 		this.dspWorkers = [];
-		for (const state of this._remoteClients?.values() ?? []) {
-			state.workers.forEach((worker) => worker?.terminate());
-			state.workers = state.workers.map(() => null);
-		}
 		this.ddcs?.forEach((ddc) => {
 			try {
 				ddc.free();

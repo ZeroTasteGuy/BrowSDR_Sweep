@@ -31,7 +31,7 @@
 					<svg v-if="!view.locked" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM8.9 6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2H8.9V6zM18 20H6V10h12v10z"/></svg>
 					<svg v-else viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6-5c1.66 0 3 1.34 3 3v2H9V6c0-1.66 1.34-3 3-3zm0 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
 			</UiButton>
-			<HeaderTools />
+			<HeaderTools v-if="!viewer" />
 		</div>
 	</div>
 
@@ -41,25 +41,36 @@
 		<!-- Sidebar -->
 		<div class="sidebar" :class="{ 'sidebar-open': sidebarOpen, 'sidebar-collapsed': collapsedPanels['sidebar'] }">
 			<div class="sidebar-scroll">
-				<UiPanel label="Source" v-model:collapsed="collapsedPanels['source']">
-					<div class="remote-status" v-if="remoteMode !== 'none'" :class="'remote-' + remoteMode">
-						<UiBadge variant="remote">{{ remoteMode.toUpperCase() }}</UiBadge>
-						<span class="remote-text">{{ remoteStatus }}</span>
-					</div>
+				<UiPanel label="Source" v-if="!viewer" v-model:collapsed="collapsedPanels['source']">
 					<UiFormRow style="flex-direction: column; gap: 8px;">
-						<template v-if="!connected && remoteMode !== 'client'">
+						<template v-if="!connected">
 							<UiButton variant="primary" style="width: 100%;" @click="connect">Add SDR</UiButton>
-							<UiButton variant="secondary" style="width: 100%;" @click="showRemoteConnectDialog = true">Connect Remote</UiButton>
 						</template>
 						<div class="source-connected" v-else>
-							<span class="source-name" v-if="remoteMode !== 'client'" :title="info.boardName">{{ info.boardName }}</span>
-							<UiButton @click="disconnect">{{ remoteMode === 'client' ? 'Disconnect Remote' : 'Disconnect' }}</UiButton>
+							<span class="source-name" :title="info.boardName">{{ info.boardName }}</span>
+							<UiButton @click="disconnect">Disconnect</UiButton>
 						</div>
-						<UiButton variant="secondary" style="width: 100%;" v-if="remoteMode === 'host'" @click="workspace.stopSharing()">Stop Sharing</UiButton>
 					</UiFormRow>
-					<UiPanel label="Sharing, second SDR, details" class="radio-advanced device-info" v-if="connected && remoteMode !== 'client'" v-model:collapsed="deviceInfoCollapsed">
-						<UiButton variant="secondary" class="btn-full" v-if="remoteMode === 'none'" @click="startRemoteHost" :disabled="!isOnline || sweepMode()" :title="!isOnline ? 'Not available offline' : sweepMode() ? 'Sharing is unavailable in Sweep mode' : 'Let someone else watch over the internet (WebRTC)'">Share Remote Access</UiButton>
-						<p v-if="remoteMode === 'none' && sweepMode()" class="sweep-note">Switch to Normal to share.</p>
+					<UiPanel label="Sharing, second SDR, details" class="radio-advanced device-info" v-if="connected" v-model:collapsed="deviceInfoCollapsed">
+						<div v-if="share" class="sharing">
+							<div class="view-mode" role="group" aria-label="Who can see this page">
+								<UiButton variant="secondary" :class="{ active: !share.on }" :aria-pressed="!share.on" @click="setSharing(false)" title="Nobody else can open this page">Only this computer</UiButton>
+								<UiButton variant="secondary" :class="{ active: share.on }" :aria-pressed="share.on" @click="setSharing(true)" title="Other devices in your network can open this page and watch">Local network</UiButton>
+							</div>
+							<template v-if="share.on">
+								<p v-if="share.problem" class="sweep-note sweep-error" role="alert">{{ share.problem }}</p>
+								<template v-if="share.urls.length">
+									<p class="sweep-note">Open this address on another device in the same network:</p>
+									<div class="share-address">{{ share.urls[0] }}</div>
+									<img class="share-qr" :src="shareQrCode()" :alt="'QR code for ' + share.urls[0]" />
+									<p v-if="share.urls.length > 1" class="sweep-note">If that doesn't open: <span v-for="url in share.urls.slice(1)" :key="url" class="share-other">{{ url }}</span></p>
+									<p class="sweep-note" role="status">{{ share.viewers === 1 ? '1 device is' : share.viewers + ' devices are' }} watching. They see what you see here and can't change anything.</p>
+									<p v-if="running && !sweep.active" class="sweep-note">The others see no picture, because {{ discovery.enabled ? 'Signal Discovery is on (Tools, top right)' : 'a frequency shift is set (under Gain and radio)' }}.</p>
+								</template>
+							</template>
+							<p v-else class="sweep-note">Local network lets other devices watch, in Sweep and Normal.</p>
+						</div>
+						<p v-else class="sweep-note">{{ deviceCapabilities?.deviceType === 'birria' ? 'Sharing needs a newer BirriaSweep.' : 'Only the Wi-Fi stick can be shared on the local network.' }}</p>
 						<UiButton variant="secondary" class="btn-full" @click="connect">+ Add SDR</UiButton>
 						<template v-if="info.device">
 						<UiFormRow v-if="info.device.manufacturer" label="Manufacturer"><small>{{ info.device.manufacturer }}</small></UiFormRow>
@@ -79,49 +90,30 @@
 						<UiFormRow v-if="info.device.expansion" label="Expansion"><small>{{ info.device.expansion }}</small></UiFormRow>
 						</template>
 					</UiPanel>
-					<UiFormRow class="remote-host-info" v-if="remoteMode === 'host'">
-						<small>Share this link:</small>
-						<div class="share-link-box">
-							<a :href="remoteLink" target="_blank" class="remote-share-link">{{ remoteLink }}</a>
-							<UiButton variant="copy" @click="copyRemoteLink" :title="copyLinkTooltip">
-									<svg v-if="!copyLinkSuccess" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-									<svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-							</UiButton>
-							<UiButton variant="copy" @click="regenerateShareCode" title="Generate new share code">
-									<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-							</UiButton>
-						</div>
-						<UiButton variant="secondary" class="btn-full" @click="showRemoteClientsDialog = true">
-							Manage Clients
-							<span v-if="remoteClients.length" class="client-count-badge">{{ remoteClients.length }}</span>
-						</UiButton>
-					</UiFormRow>
 				</UiPanel>
 
 				<UiPanel label="View" v-if="sweepAvailable()" v-model:collapsed="collapsedPanels['sweep']">
-					<div class="view-mode" role="group" aria-label="View mode">
+					<div v-if="!viewer" class="view-mode" role="group" aria-label="View mode">
 						<UiButton variant="secondary" :class="{ active: !sweep.enabled }" :aria-pressed="!sweep.enabled" @click="sweep.enabled = false" title="Stay on one frequency">Normal</UiButton>
-						<UiButton variant="secondary" :class="{ active: sweep.enabled }" :aria-pressed="sweep.enabled" :disabled="remoteMode !== 'none'" @click="sweep.enabled = true" title="Scan a whole range">Sweep</UiButton>
+						<UiButton variant="secondary" :class="{ active: sweep.enabled }" :aria-pressed="sweep.enabled" @click="sweep.enabled = true" title="Scan a whole range">Sweep</UiButton>
 					</div>
-					<p class="sweep-note view-hint">{{ viewHint() }}</p>
-					<p v-if="remoteMode !== 'none'" class="sweep-note" role="status">Sweep is unavailable while sharing. Stop sharing to use it.</p>
+					<p class="sweep-note view-hint">{{ viewer ? 'You see what the computer with the stick receives. Zoom and colours are your own.' : viewHint() }}</p>
 					<UiFormRow label="Centre" v-if="!sweep.enabled">
 						<UiInputGroup unit="MHz">
-							<UiInput type="number" v-model.lazy.number="radio.centerFreq" step="0.1" title="The frequency in the middle of the view. Applies when you press Enter or leave the field." :disabled="autoGain.active || (remoteMode === 'client' && locks.centerFreq)"></UiInput>
+							<UiInput type="number" v-model.lazy.number="radio.centerFreq" step="0.1" title="The frequency in the middle of the view. Applies when you press Enter or leave the field." :disabled="autoGain.active"></UiInput>
 						</UiInputGroup>
-						<UiLock v-if="remoteMode === 'host' || (remoteMode === 'client' && locks.centerFreq)" :locked="locks.centerFreq" :host="remoteMode === 'host'" @toggle="locks.centerFreq = !locks.centerFreq"></UiLock>
 					</UiFormRow>
-					<UiFormRow label="Preset" class="wide-select">
+					<UiFormRow label="Preset" class="wide-select" v-if="!viewer">
 						<UiSelect :model-value="presetMenuId()" @update:model-value="applyPresetMenu($event)" :disabled="autoGain.active" title="What to show: a common band, or a single channel. DJI and Walksnail sit inside the 5.8 GHz presets.">
 							<option v-if="sweep.enabled" value="" disabled>Custom range</option>
 							<option v-else value="" :disabled="!fastLiveView()">Free centre</option>
 							<option value="channel" :disabled="!channelSet()">{{ channelSet() ? 'Single channel' : 'Single channel (pick a channel set first)' }}</option>
 							<optgroup v-for="group in sweepPresetGroups()" :key="group.label" :label="group.label + (sweep.enabled ? '' : ' (starts Sweep)')">
-								<option v-for="preset in group.presets" :key="preset.id" :value="preset.id" :disabled="remoteMode !== 'none'">{{ preset.label }}</option>
+								<option v-for="preset in group.presets" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
 							</optgroup>
 						</UiSelect>
 					</UiFormRow>
-					<UiFormRow label="Show channel" v-if="channelId()">
+					<UiFormRow label="Show channel" v-if="!viewer && channelId()">
 						<UiSelect :model-value="channelId()" @update:model-value="applyChannel($event)" :disabled="autoGain.active" title="The channel to show, from the set picked under Channel set">
 							<option v-for="preset in channelPresets()" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
 						</UiSelect>
@@ -142,7 +134,7 @@
 							<option v-for="style in traceStyles()" :key="style.value" :value="style.value">{{ style.label }}</option>
 						</UiSelect>
 					</UiFormRow>
-					<template v-if="sweep.enabled">
+					<template v-if="sweep.enabled && !viewer">
 						<UiFormRow label="Start">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>
 						</UiFormRow>
@@ -173,7 +165,7 @@
 						</div>
 						<p class="sweep-note">Drag across the spectrum to zoom in. The received range stays the same.</p>
 						<UiPanel label="Fine tuning" class="radio-advanced" v-model:collapsed="collapsedPanels['sweepDetails']">
-							<UiFormRow label="Resolution">
+							<UiFormRow label="Resolution" v-if="!viewer">
 								<UiSelect v-model.number="sweep.binWidthKHz" title="Width of one frequency step (bin width). Narrower bins show more detail but make each sweep slower and heavier to draw.">
 									<option v-for="option in sweepBinWidthOptions()" :key="option.value" :value="option.value">{{ option.label }}</option>
 								</UiSelect>
@@ -190,15 +182,14 @@
 					</template>
 				</UiPanel>
 
-				<UiPanel label="Gain and radio" :disabled="!connected" v-model:collapsed="collapsedPanels['radio']">
+				<UiPanel label="Gain and radio" v-if="!viewer" :disabled="!connected" v-model:collapsed="collapsedPanels['radio']">
 					<UiFormRow label="Centre" v-if="!sweepAvailable()">
 						<UiInputGroup unit="MHz">
-							<UiInput type="number" v-model.number="radio.centerFreq" step="0.1" title="Center Frequency (MHz)" :disabled="autoGain.active || (remoteMode === 'client' && locks.centerFreq)"></UiInput>
+							<UiInput type="number" v-model.number="radio.centerFreq" step="0.1" title="Center Frequency (MHz)" :disabled="autoGain.active"></UiInput>
 						</UiInputGroup>
-						<UiLock v-if="remoteMode === 'host' || (remoteMode === 'client' && locks.centerFreq)" :locked="locks.centerFreq" :host="remoteMode === 'host'" @toggle="locks.centerFreq = !locks.centerFreq"></UiLock>
 					</UiFormRow>
 					<UiFormRow label="Sample Rate" v-if="!sweepMode() && deviceCapabilities?.sampleRates?.length !== 1">
-						<UiSelect v-model.number="radio.sampleRate" :disabled="autoGain.active || (remoteMode === 'client' && locks.sampleRate)">
+						<UiSelect v-model.number="radio.sampleRate" :disabled="autoGain.active">
 							<template v-if="deviceCapabilities">
 								<option v-for="rate in deviceCapabilities.sampleRates" :key="rate" :value="rate">{{ rate>= 1000000 ? (rate / 1000000) + ' MSPS' : (rate / 1000) + ' kSPS' }}</option>
 							</template>
@@ -211,10 +202,9 @@
 								<option value="20000000">20 MSPS</option>
 							</template>
 						</UiSelect>
-						<UiLock v-if="remoteMode === 'host' || (remoteMode === 'client' && locks.sampleRate)" :locked="locks.sampleRate" :host="remoteMode === 'host'" @toggle="locks.sampleRate = !locks.sampleRate"></UiLock>
 					</UiFormRow>
 					<!-- Dynamic gain controls based on connected device -->
-					<div class="auto-gain" v-if="autoGainSupported() && remoteMode !== 'client'">
+					<div class="auto-gain" v-if="autoGainSupported()">
 						<div class="gain-actions">
 							<UiCheckbox v-model="autoGain.enabled" label="Auto gain" class="auto-gain-toggle" :title="'Keep adjusting ' + autoGainControls() + ' while receiving'" />
 							<GainReset />
@@ -240,25 +230,24 @@
 						<UiFormRow v-for="gc in group.controls" :key="gc.name" :title="gainHelp(gc.name)">
 							<template v-if="gc.type === 'select'">
 								<label>{{ gc.name }}</label>
-								<UiSelect v-model.number="gains[gc.name]" :aria-label="gc.name" :disabled="autoGain.active || ((gc.name === 'USB Format' || gc.name === 'Receive Mode') && running) || (gc.name === 'Receive Mode' && remoteMode !== 'none') || (remoteMode === 'client' && locks[gc.name])" style="flex:1; background:#1a1a2e; color:#e0e0e0; border:1px solid #333; border-radius:4px; padding:4px 8px;">
+								<UiSelect v-model.number="gains[gc.name]" :aria-label="gc.name" :disabled="autoGain.active || ((gc.name === 'USB Format' || gc.name === 'Receive Mode') && running)" style="flex:1; background:#1a1a2e; color:#e0e0e0; border:1px solid #333; border-radius:4px; padding:4px 8px;">
 									<option v-for="(lbl, idx) in gc.labels" :key="idx" :value="idx">{{ lbl }}</option>
 								</UiSelect>
 							</template>
 							<template v-else-if="gc.type === 'slider'">
 								<label>{{ gc.name }} Gain</label>
-								<UiSlider :class="{ 'auto-driven': autoGain.enabled && autoGainSupported() }" v-model="gains[gc.name]" :input-label="gc.name + ' Gain'" :min="gc.min" :max="gc.max" :step="gc.step" :disabled="autoGain.active || (remoteMode === 'client' && locks[gc.name])">{{ deviceCapabilities.deviceType === 'limesdr' && gc.name === 'PGA' ? gains.PGA - 12 : gc.options ? (gc.options[gains[gc.name]] / 10).toFixed(1) : gains[gc.name] }}{{ deviceCapabilities.deviceType === 'birria' ? '' : ' dB' }}</UiSlider>
+								<UiSlider :class="{ 'auto-driven': autoGain.enabled && autoGainSupported() }" v-model="gains[gc.name]" :input-label="gc.name + ' Gain'" :min="gc.min" :max="gc.max" :step="gc.step" :disabled="autoGain.active">{{ deviceCapabilities.deviceType === 'limesdr' && gc.name === 'PGA' ? gains.PGA - 12 : gc.options ? (gc.options[gains[gc.name]] / 10).toFixed(1) : gains[gc.name] }}{{ deviceCapabilities.deviceType === 'birria' ? '' : ' dB' }}</UiSlider>
 							</template>
 							<template v-else>
-								<UiCheckbox variant="native" :class="{ 'auto-driven': autoGain.enabled && autoGainSupported() }" v-model="gains[gc.name]" :true-value="1" :false-value="0" :label="gc.name" style="flex:1" :style="{ opacity: (remoteMode === 'client' && locks[gc.name]) ? 0.5 : 1 }" :disabled="autoGain.active || (remoteMode === 'client' && locks[gc.name])"></UiCheckbox>
+								<UiCheckbox variant="native" :class="{ 'auto-driven': autoGain.enabled && autoGainSupported() }" v-model="gains[gc.name]" :true-value="1" :false-value="0" :label="gc.name" style="flex:1" :disabled="autoGain.active"></UiCheckbox>
 							</template>
-							<UiLock v-if="remoteMode === 'host' || (remoteMode === 'client' && locks[gc.name])" :locked="locks[gc.name]" :host="remoteMode === 'host'" @toggle="locks[gc.name] = !locks[gc.name]"></UiLock>
 						</UiFormRow>
 						<p v-if="group.name">Packed 12-bit reduces USB traffic. Use 16-bit unless you need to compare transport performance.</p>
 						</component>
 					</template>
 					<UiFormRow label="Frequency shift" v-if="!sweepMode()">
 						<UiInputGroup unit="MHz">
-							<UiInput type="number" v-model.number="radio.frequencyShift" step="0.001" title="Only for an up- or downconverter in the antenna line; otherwise leave 0. Displayed frequency = SDR frequency + shift. Use -125 MHz for a typical 125 MHz upconverter." :disabled="autoGain.active || remoteMode === 'client'"></UiInput>
+							<UiInput type="number" v-model.number="radio.frequencyShift" step="0.001" title="Only for an up- or downconverter in the antenna line; otherwise leave 0. Displayed frequency = SDR frequency + shift. Use -125 MHz for a typical 125 MHz upconverter." :disabled="autoGain.active"></UiInput>
 						</UiInputGroup>
 					</UiFormRow>
 					<p v-if="deviceCapabilities?.deviceType === 'limesdr' && gains['Receive Mode'] === 1" role="status">USB-only diagnostic: source counters remain active; spectrum and audio are disabled.</p>
@@ -276,7 +265,7 @@
 				</template>
 
 				<!-- Bookmarks panel -->
-				<div class="panel">
+				<div class="panel" v-if="!viewer">
 					<UiPanelHeader class="bookmark-panel-header" @toggle="togglePanel('bookmarks')" :collapsed="collapsedPanels['bookmarks']" :show-chevron="false">
 						<span>Bookmarks</span>
 						<UiChevron :collapsed="collapsedPanels['bookmarks']"></UiChevron>
@@ -368,7 +357,7 @@
 					</UiFormRow>
 					<UiFormRow>
 						<label :for="receiverId + '-spectrum-fps'">Spectrum FPS</label>
-						<UiSelect :id="receiverId + '-spectrum-fps'" v-model.number="display.spectrumFps" title="Spectrum and waterfall display update rate; does not change radio settings or audio. Higher rates use more CPU. Remote reception is capped locally and cannot exceed the host's rate.">
+						<UiSelect :id="receiverId + '-spectrum-fps'" v-model.number="display.spectrumFps" title="Spectrum and waterfall display update rate; does not change radio settings or audio. Higher rates use more CPU.">
 							<option :value="20">20 FPS</option>
 							<option :value="30">30 FPS</option>
 							<option :value="60">60 FPS</option>
@@ -379,7 +368,7 @@
 							<UiCheckbox v-model="display.highResolutionWaterfall" label="High-resolution waterfall" title="Preserve all FFT bins for detailed zooming. Turn off to reduce GPU memory and processing on low-power devices. Switching clears waterfall history."></UiCheckbox>
 						</UiFormRow>
 						<UiFormRow class="full-checkbox-row" v-if="showVfos">
-							<UiCheckbox v-model="display.sharedChannelization" label="Shared VFO DSP" title="Share filtered sub-bands between VFOs to reduce repeated high-rate DSP work. On a remote connection, applies only to your VFOs on the host."></UiCheckbox>
+							<UiCheckbox v-model="display.sharedChannelization" label="Shared VFO DSP" title="Share filtered sub-bands between VFOs to reduce repeated high-rate DSP work."></UiCheckbox>
 						</UiFormRow>
 					</UiPanel>
 				</UiPanel>
@@ -414,10 +403,9 @@
 				<!-- DSP Performance Stats Overlay -->
 				<div v-if="showStats && dspStats" class="dsp-stats-overlay" @pointerdown.stop @click.stop @dblclick.stop @wheel.stop>
 					<div class="dsp-stats-heading">
-						<b>{{ remoteMode === 'client' ? 'Host DSP Stats' : 'DSP Stats' }}</b>
+						<b>DSP Stats</b>
 						<span style="color: #0f0;">{{ fps }} FPS</span>
 					</div>
-					<div v-if="remoteMode === 'client'">DSP / audio: your VFOs | USB / drops: host source</div>
 					<div v-if="dspStats.usbDiagnosticMode === 1">USB-only diagnostic | no IQ conversion, spectrum or audio DSP</div>
 					<div>Input: {{ (dspStats.inputRate/1e6).toFixed(2) }} MSa/s | DSP: {{ dspStats.dspAvgMs }}ms avg</div>
 					<div title="Skipped IQ deliveries to DSP workers. Total resets when reception restarts.">IQ drops: {{ dspStats.droppedTotal ?? '—' }} total</div>
@@ -430,7 +418,7 @@
 					<div>USB: {{ dspStats.usbFps }} cb/s | Chunk: {{ dspStats.chunkSize }} B</div>
 					<div>DSP: {{ dspStats.dspAvgMs }}ms avg / {{ dspStats.dspMaxMs }}ms max</div>
 					<div>Audio: {{ dspStats.audioFps }} calls/s | {{ dspStats.audioRate }} samp/s</div>
-					<div v-if="remoteMode !== 'client'">Audio queue: {{ (dspStats.audioQueueMs || 0).toFixed(0) }}ms | Whisper: {{ dspStats.whisperEnabled ? (dspStats.whisperMsgRate || 0) + ' msgs/s' : 'off' }}</div>
+					<div>Audio queue: {{ (dspStats.audioQueueMs || 0).toFixed(0) }}ms | Whisper: {{ dspStats.whisperEnabled ? (dspStats.whisperMsgRate || 0) + ' msgs/s' : 'off' }}</div>
 					<div>Msgs: {{ dspStats.msgRate }} /s | IQ drops: {{ dspStats.dropped }} recent</div>
 					<div v-if="dspStats.sourceGapCount !== undefined" title="Missing samples are forward jumps in LimeSDR FPGA counters. Discontinuities include duplicate/backwards counters or resets.">Missing: {{ dspStats.sourceMissingSamples }} samples | Discontinuities: {{ dspStats.sourceDiscontinuities }}</div>
 					<div v-if="dspStats.sourceGapWithinTransfer !== undefined" title="Counter jumps inside one returned USB buffer versus between buffers. Largest is missing radio time in one jump. These do not identify the faulty component.">Source gap location: {{ dspStats.sourceGapWithinTransfer }} within / {{ dspStats.sourceGapBetweenTransfers }} between | largest {{ ((dspStats.sourceLargestGapSamples || 0) / radio.sampleRate * 1000).toFixed(2) }}ms</div>
@@ -440,7 +428,7 @@
 					<div v-if="dspStats.sourceGapCount && dspStats.sourceLastGapArrivalMs !== undefined" title="Completion interval and preceding synchronous processing duration when the latest source-counter gap was observed. Correlation does not prove cause.">Last source gap: {{ dspStats.sourceLastGapArrivalMs.toFixed(2) }}ms arrival / {{ (dspStats.sourceLastGapPreviousServiceMs || 0).toFixed(2) }}ms prior service</div>
 					<div v-if="audioPlaybackEngine === 'worklet' && dspStats.usbDiagnosticMode !== 1" title="Smooth rate correction is limited to ±0.5% to control gradual buffer drift. Discarded PCM frames count separately from source/IQ losses.">Playback rate: {{ (audioPlaybackRate * 100).toFixed(2) }}% | PCM discarded: {{ audioDroppedFrames }} frames</div>
 					<div v-if="dspStats.channelization && dspStats.channelization.bands">Shared: {{ dspStats.channelization.vfos }} VFOs / {{ dspStats.channelization.bands }} bands @ {{ (dspStats.channelization.sampleRate / 1e6).toFixed(2) }} MSPS</div>
-					<div v-if="dspStats.channelization && dspStats.channelization.bands">{{ remoteMode === 'client' ? 'Host channelizer' : 'Channelizer' }}: {{ (dspStats.channelAvgMs || 0).toFixed(2) }}ms avg / {{ (dspStats.channelMaxMs || 0).toFixed(2) }}ms max | {{ (dspStats.channelCpuMs || 0).toFixed(0) }}ms CPU/s</div>
+					<div v-if="dspStats.channelization && dspStats.channelization.bands">Channelizer: {{ (dspStats.channelAvgMs || 0).toFixed(2) }}ms avg / {{ (dspStats.channelMaxMs || 0).toFixed(2) }}ms max | {{ (dspStats.channelCpuMs || 0).toFixed(0) }}ms CPU/s</div>
 					</div>
 				</div>
 			</div>
@@ -466,8 +454,12 @@
 					</div>
 				</div>
 			</div>
-			<StartScreen v-if="!connected && remoteMode === 'none'" />
-			<div v-if="connected && running && receptionStalled" class="plot-notice" role="alert">
+			<StartScreen v-if="!connected" />
+			<div v-if="viewer && connected && !sharedView" class="plot-notice" role="status">
+				<strong>No picture from the other computer</strong>
+				<p>It isn't receiving right now. The picture starts by itself.</p>
+			</div>
+			<div v-else-if="connected && running && receptionStalled" class="plot-notice" role="alert">
 				<strong>No data from the receiver</strong>
 				<p>{{ deviceMessage || 'Check that it is plugged in fully. The picture goes on by itself once data arrives.' }}</p>
 			</div>

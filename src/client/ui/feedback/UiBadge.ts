@@ -9,7 +9,6 @@ export const badgeVariants = {
 	frequency: 'bm-badge bm-badge-freq',
 	group: 'bm-badge bm-badge-group',
 	category: 'bm-cat-badge',
-	remote: 'remote-badge',
 } as const;
 export default defineComponent({
 	name: 'UiBadge',

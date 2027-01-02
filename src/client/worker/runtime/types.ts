@@ -139,22 +139,13 @@ export interface RxStreamOpts {
 	ampEnabled?: boolean;
 }
 
-export interface RemoteClientState {
-	perf?: { audioCalls: number; audioSamplesOut: number; dspTimeSum: number; dspTimeMax: number; msgsSent: number };
+export type DspStats = PerfReport & {
+	squelchOpen?: boolean[];
+	squelchDb?: number[];
 	channelization?: { bands: number; vfos: number; sampleRate: number };
-	sharedChannelization?: boolean;
-	workers: Array<Worker | null>;
-	params: Array<VfoParams | null>;
-	audioQueues: Array<{ queue: Float32Array; len: number; right?: Float32Array; channels?: 1 | 2 }>;
-	mixBuf: Float32Array | null;
-	pocsagDecoders: Array<POCSAGDecoder | null>;
-	/** Per-index last POCSAG status emission time (ms) for throttling. */
-	pocsagStatusAt?: number[];
-	/** Per-index charset key currently applied, to detect live changes. */
-	pocsagCharsets?: Array<CharsetKey | undefined>;
-	rdsDecoders: Array<RDSDecoder | null>;
-	squelchOpen: boolean[];
-}
+	audioQueueMs?: number;
+	whisperEnabled?: boolean;
+};
 
 export interface DeviceOpenOpts {
 	/** Index in getDevices() disambiguates missing or duplicated serial numbers. */

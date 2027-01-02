@@ -177,16 +177,7 @@ describe('composed UI behavior', () => {
 		await wrapper.find('.bookmark-overlay').trigger('click');
 		expect(wrapper.emitted('close')).toBeUndefined();
 	});
-	it('restricts remote locks to the host', async () => {
-		const wrapper = mount(ui.UiLock, { props: { locked: true, host: false } });
-		wrappers.push(wrapper);
-		await wrapper.trigger('click');
-		await wrapper.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.emitted('toggle')).toBeUndefined();
-		await wrapper.setProps({ host: true });
-		await wrapper.trigger('keydown', { key: ' ' });
-		expect(wrapper.emitted('toggle')).toHaveLength(1);
-	});
+
 	it('emits the native frequency input event for the existing apply handler', async () => {
 		const wrapper = mount(ui.UiFrequencyDisplay, {
 			props: {

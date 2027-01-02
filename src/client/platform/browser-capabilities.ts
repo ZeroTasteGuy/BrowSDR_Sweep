@@ -12,35 +12,21 @@ export function localUsbIssue(): CapabilityIssue | null {
 	if (globalThis.isSecureContext === false)
 		return {
 			title: 'USB connections need a secure connection',
-			message:
-				'Open BrowSDR over HTTPS (or localhost for local development) to connect a USB SDR. ' +
-				(import.meta.env.DEV ? 'You can still use a remote receiver or Mock SDR.' : 'You can still use a remote receiver.'),
+			message: 'Open BrowSDR over HTTPS (or localhost for local development) to connect a USB SDR.',
 			href: 'https://caniuse.com/webusb',
 			linkLabel: 'Learn about WebUSB browser support',
 		};
 	if (!navigator.usb || typeof navigator.usb.getDevices !== 'function' || typeof navigator.usb.requestDevice !== 'function') {
 		return missingFeature(
 			'WebUSB',
-			'This browser cannot connect to USB SDR devices. Use a browser with WebUSB enabled, such as Chrome or Edge. ' +
-				(import.meta.env.DEV ? 'You can still use a remote receiver or Mock SDR.' : 'You can still use a remote receiver.'),
+			'This browser cannot connect to USB SDR devices. Use a browser with WebUSB enabled, such as Chrome or Edge.',
 			'webusb',
 		);
 	}
 	return null;
 }
 
-export function remoteConnectionIssue(): CapabilityIssue | null {
-	return typeof globalThis.RTCPeerConnection === 'function'
-		? null
-		: missingFeature(
-				'WebRTC',
-				'This browser cannot connect to or share a remote receiver. Use a browser with WebRTC enabled. ' +
-					(import.meta.env.DEV ? 'Local USB receivers and Mock SDR remain available.' : 'Local USB receivers remain available.'),
-				'rtcpeerconnection',
-			);
-}
-
-/** These requirements apply to local, remote, and simulated receivers alike. */
+/** These requirements apply to local and simulated receivers alike. */
 export function coreCapabilityIssues(): CapabilityIssue[] {
 	const issues: CapabilityIssue[] = [];
 	if (typeof WebAssembly === 'undefined' || typeof WebAssembly.instantiate !== 'function') {

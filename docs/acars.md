@@ -14,7 +14,7 @@ are channelized by the DSP pipeline. Speaker audio, audio mode, squelch and audi
 bandwidth do not configure this decoder. Audio can stay muted.
 
 Tuning follows the normal VFO controls, including radio center changes, conflicts
-with other VFOs and remote host locks. Sample rate and audio settings stay as
+with other VFOs. Sample rate and audio settings stay as
 chosen. Closing the panel preserves decoding; reopen it to disable a VFO.
 Decoder enablement is included in saved VFO settings and bookmarks.
 
@@ -82,8 +82,7 @@ explicitly attributed to the first block. This association does not establish th
 every intermediate block was received or decode the numeric measurements.
 A complete unsupported report can therefore still show **Payload undecoded**.
 
-Retuning or restarting a decoder resets its log. Remote receivers decode on the
-host and forward results to the requesting client's VFO, including muted VFOs.
+Retuning or restarting a decoder resets its log.
 Removed, restarted and retuned workers cannot forward old results.
 
 ## Exporting a reception log
@@ -102,6 +101,6 @@ before refreshing when collecting a batch for analysis.
 
 Automated tests cover synthetic AM/MSK IQ through the production WASM channelizer,
 byte and float IQ, phase offsets, chunk boundaries, IQ gaps, CRC/parity rejection,
-message interpretation, bounded logs, remote routing and UI controls.
+message interpretation, bounded logs and UI controls.
 Synthetic tests do not establish aircraft reception or receiver sensitivity;
 those require live radio verification.

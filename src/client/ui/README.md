@@ -50,12 +50,11 @@ tests (PowerShell: `$env:PLAYWRIGHT_CHANNEL='msedge'`).
 | `UiChevron`          | `collapsed`, `size`                                                                                        | Shared collapse indicator                                                                 |
 | `UiDialog`           | `open`, `title`, `variant`, `bodyVariant` (padded/flush), `dismissible`; `close` event                     | Existing dialog shell; `title`, default body, and `footer` slots                          |
 | `UiFrequencyDisplay` | string `v-model`, `index`, `color`, `active`, `receiving`, `enabled`, `outOfBand`, `bookmark`              | Header frequency display; `select`, `focus`, `apply` events                               |
-| `UiLock`             | `locked`, `host`; `toggle` event                                                                           | Host-controlled lock indicator; client cannot toggle                                      |
-| `UiBadge`            | `variant`; default slot                                                                                    | Decoder states, bookmark types/categories, remote status                                  |
+| `UiBadge`            | `variant`; default slot                                                                                    | Decoder states, bookmark types/categories                                                 |
 | `UiSnackbar`         | `show`, `message`                                                                                          | Existing toast with a polite live announcement                                            |
 | `UiNotice`           | `title`, `message`, `href`, `linkLabel`; default slot                                                      | Persistent capability guidance with an optional external help link                        |
 | `UiToolHeader`       | `variant`: transcript, pocsag, activity; `actions` slot                                                    | Decoder/tool title and toolbar, including RDS and rtl_433                                 |
-| `UiEmptyState`       | `variant`: bookmark, transcript, pocsag, activity, remote-clients                                          | Existing empty-state treatment                                                            |
+| `UiEmptyState`       | `variant`: bookmark, transcript, pocsag, activity                                                          | Existing empty-state treatment                                                            |
 
 Button variants are declared in `UiButton.ts` and shown together in **UI / Button /
 All Variants**. Dialog and badge variant maps live with their components. Active
@@ -111,7 +110,7 @@ overrides or a dialog variant tied to a single feature.
 
 Keep receiver state, hardware commands, and decoder logic in the application
 modules. Shared components accept props and emit events; they do not start USB,
-WebRTC, audio, AI models, or workers. Native file inputs and the bookmark name
+audio, AI models, or workers. Native file inputs and the bookmark name
 input remain in receiver slots because existing code needs their DOM refs.
 
 Add a story for every new visual variant, including disabled and active states

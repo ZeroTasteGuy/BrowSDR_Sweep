@@ -18,11 +18,9 @@ export const settingsMethods = {
 			display: this.display,
 			gains: Object.fromEntries(Object.entries(this.gains || {}).filter(([name]) => name !== 'Receive Mode')),
 			gainDeviceType: this.gainDeviceType,
-			locks: this.locks,
 			vfos: this.vfos,
 			view: this.view,
 			collapsedPanels: this.collapsedPanels,
-			recentRemoteIds: this.recentRemoteIds,
 			// Sweep mode itself is not restored: it only applies once a HackRF is connected.
 			sweep: savedSweepSettings(this.sweep),
 			autoGain: this.autoGain && { enabled: this.autoGain.enabled, target: this.autoGain.target, allowAmp: this.autoGain.allowAmp },
@@ -31,10 +29,10 @@ export const settingsMethods = {
 		const json = JSON.stringify(obj);
 		localStorage.setItem(this.settingsKey || 'SDRSetting', json);
 		// Startup displays the first local receiver before hardware is connected.
-		// Keep that copy current without allowing other SDRs or remote sessions
+		// Keep that copy current without allowing other SDRs
 		// to replace the configuration shown on the next page load.
 		const first = this.workspace?.receivers[0];
-		if (first && this.workspace?.mode !== 'client' && first.id === this.receiverId && !first.remote) {
+		if (first && first.id === this.receiverId) {
 			localStorage.setItem('SDRSetting', json);
 		}
 	},
@@ -58,7 +56,6 @@ export const settingsMethods = {
 					// Diagnostic reception is temporary and must never survive a reload.
 					delete this.gains['Receive Mode'];
 				}
-				if (primitiveMap<boolean>(setting.locks, 'boolean')) Object.assign(this.locks, setting.locks);
 				// Handle new format (vfos array) or legacy format (audio/audio2)
 				restoreVfoSettings.call(this, setting);
 				if (typeof setting.activeVfoIndex === 'number') this.activeVfoIndex = setting.activeVfoIndex;
@@ -72,25 +69,19 @@ export const settingsMethods = {
 				restoreSweepSettings.call(this, setting.sweep);
 				restoreAutoGainSettings.call(this, setting);
 				if (primitiveMap<boolean>(setting.collapsedPanels, 'boolean')) Object.assign(this.collapsedPanels, setting.collapsedPanels);
-				if (Array.isArray(setting.recentRemoteIds))
-					this.recentRemoteIds = setting.recentRemoteIds.filter((id: unknown): id is string => typeof id === 'string');
 			}
 		} catch (_e) {
 			/* Best-effort cleanup or optional capability; retain the current state if unavailable. */
 		}
 	},
 	requestOrApplyChange(this: AppInstance, target: string, property: string, value: number) {
-		if (this.remoteMode === 'client') {
-			this._webrtc?.sendCommand({ type: 'requestChange', target, property, value });
-		} else {
-			if (
-				target === 'radio' &&
-				(property === 'centerFreq' || property === 'frequencyShift' || property === 'sampleRate' || property === 'fftSize')
-			) {
-				this.radio[property] = value;
-			} else if (target === 'gains') {
-				this.gains[property] = value;
-			}
+		if (
+			target === 'radio' &&
+			(property === 'centerFreq' || property === 'frequencyShift' || property === 'sampleRate' || property === 'fftSize')
+		) {
+			this.radio[property] = value;
+		} else if (target === 'gains') {
+			this.gains[property] = value;
 		}
 	},
 };

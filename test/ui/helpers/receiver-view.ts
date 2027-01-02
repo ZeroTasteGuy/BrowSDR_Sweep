@@ -30,7 +30,7 @@ import { whisperMethods } from '@/app/decoders/whisper';
 import { pocsagMethods } from '@/app/decoders/pocsag';
 import { vfoMethods } from '@/app/radio/vfo';
 import { connectionMethods } from '@/app/radio/connection';
-import { remoteMethods } from '@/app/workspace/remote';
+import { sharingMethods } from '@/app/workspace/sharing';
 import HeaderTools from '@/app/workspace/receiver-tools';
 import DiscoveryPanel from '@/app/discovery/panel';
 
@@ -79,7 +79,7 @@ export const ReceiverView = defineComponent({
 		...pocsagMethods,
 		...vfoMethods,
 		...connectionMethods,
-		...remoteMethods,
+		...sharingMethods,
 		isFreqInBandwidth: () => true,
 	},
 });

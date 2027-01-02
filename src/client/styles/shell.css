@@ -438,6 +438,33 @@ input[type='range'] {
 	border-color: var(--accent);
 	color: #cfe6ff;
 }
+
+/* ── Sharing on the local network ── */
+.sharing {
+	display: grid;
+	gap: 8px;
+}
+.sharing p {
+	margin: 0;
+}
+.share-address {
+	padding: 8px 10px;
+	font: 600 14px var(--font-mono, monospace);
+	color: var(--text-main);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+.share-other {
+	margin-right: 8px;
+	user-select: all;
+}
+.share-qr {
+	width: 132px;
+	justify-self: center;
+	border-radius: 6px;
+}
 .view-hint {
 	/* Two lines in every mode, so switching doesn't move the controls below. */
 	min-height: 3em;

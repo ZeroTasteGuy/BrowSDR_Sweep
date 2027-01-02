@@ -5,7 +5,7 @@ import { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import { theme } from '@/app/core/theme';
 import { waterfallPalette } from '@/display/palettes';
 import { drawTrace } from './spectrum-trace';
-import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
+import { WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
 import { applyAutoLevels, updateContrast } from './contrast';
@@ -45,7 +45,6 @@ export const canvasMethods = {
 		this._lastSpectrumData = undefined;
 		this._autoLevels = undefined;
 		this._waterfallClock = new WaterfallClock();
-		this._remoteSpectrumLimiter = new SpectrumFrameLimiter();
 
 		this.resizeFftCanvas();
 
@@ -106,8 +105,6 @@ export const canvasMethods = {
 		const now = performance.now();
 		if (!this._zoomRepaint) applyAutoLevels(this, data, lines, now);
 		const range = updateContrast.call(this);
-		if (this.remoteMode === 'client' && !this._zoomRepaint && !this._remoteSpectrumLimiter.shouldDraw(now, this.display.spectrumFps))
-			return;
 		if (!this._zoomRepaint && !this._lastFrameTime) {
 			this._lastFrameTime = now;
 			this._framesDrawn = 0;
@@ -122,7 +119,6 @@ export const canvasMethods = {
 
 		// Re-sample data to exactly renderSize bins for the waterfall texture.
 		// Downsample (max-hold) when input is larger, linear-interpolate when smaller
-		// (e.g. compressed remote frames arrive as 2048 bins but renderSize is 8192).
 		renderWaterfallFrame.call(this, data, now, lines);
 
 		const ctx = this._fftCtx;
@@ -258,7 +254,7 @@ function resampleRow(app: AppInstance, data: Float32Array<ArrayBufferLike>) {
 			row[i] = peak;
 		}
 	} else {
-		// Interpolate so compressed remote frames fill the texture
+		// Interpolate so shorter lines fill the texture
 		for (let i = 0; i < size; i++) {
 			const srcPos = i * factor;
 			const lo = Math.floor(srcPos);
@@ -458,19 +454,6 @@ export function mountCanvas(this: AppInstance) {
 
 	// Initial application of zoom bounds
 	this.applyZoomToEngine();
-
-	// Check for remote connection link in URL
-	if (this.workspace) return; // Workspace opens shared receivers once for the entire page.
-	const urlParams = new URLSearchParams(window.location.search);
-	const connectId = urlParams.get('connect');
-	if (connectId) {
-		// Use connectToRemoteId to also add to recents
-		setTimeout(() => {
-			Promise.resolve((() => this.connectToRemoteId(connectId))()).catch((error: unknown) => console.error(error));
-		}, 500);
-		// Show overlay so the user provides a click gesture to unlock AudioContext.
-		this.audioUnlockPendingId = connectId;
-	}
 }
 
 function createMouseHandlers(this: AppInstance, selection: SweepSelection) {

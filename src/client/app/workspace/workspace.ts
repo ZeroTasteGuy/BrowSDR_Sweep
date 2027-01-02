@@ -5,62 +5,33 @@ const workspaceTemplate = `
 						:class="{ active: selectedId === receiver.id }" :aria-pressed="selectedId === receiver.id" @click="selectReceiver(receiver.id)">
 						{{ receiver.label }} <small>{{ receiver.status }}</small>
 					</UiButton>
-					<UiButton variant="secondary" v-if="mode !== 'client'" @click="addDevice">+ Add SDR</UiButton>
-					<UiButton variant="secondary" v-if="mode === 'host'" @click="stopSharing">Stop Sharing</UiButton>
-					<UiButton variant="secondary" v-if="mode === 'client'" @click="disconnectRemote">Disconnect Remote</UiButton>
+					<UiButton variant="secondary" @click="addDevice">+ Add SDR</UiButton>
 				</nav>
 				<div v-if="error" class="workspace-message" role="alert">{{ error }}</div>
-				<UiNotice v-if="remoteCapabilityIssue" v-bind="remoteCapabilityIssue" />
-				<div v-if="mode === 'client' && !receivers.length" class="workspace-message">
-					{{ remoteStatus }}
-					<UiButton variant="secondary" @click="disconnectRemote">Disconnect Remote</UiButton>
-				</div>
 				<Receiver v-for="receiver in receivers" :key="receiver.id" v-show="selectedId === receiver.id"
 					:receiver-id="receiver.id" :settings-key="receiver.settingsKey" :workspace="controller" />
 			</div>`;
-import { isRecord } from '@/platform/data';
 import { errorMessage } from '@/platform/errors';
 import type { WorkspaceInstance, ReceiverEntry, ReceiverComponent, Bookmark } from './types';
 import type { AppInstance } from '@/app/core/receiver.types';
-import type { ReceiverCommand, ReceiverInventory } from '@/remote/types';
 import { markRaw } from 'vue';
-import { WebRTCHandler, PEER_ID_PREFIX } from '@/remote/webrtc';
-import { ReceiverTransport, unpackReceiverChunk } from '@/remote/receiver-transport';
 import { usbSettingsKey } from '@/radio/usb-device-selection';
 import { bookmarkMethods } from './bookmarks';
 import { WorkspaceMediaSession } from '@/app/audio/media-session';
-import { UiButton, UiNotice } from '@/ui';
-import { remoteConnectionIssue } from '@/platform/browser-capabilities';
-import type { CapabilityIssue } from '@/platform/types';
+import { UiButton } from '@/ui';
 
-export async function syncReceiverAvailability(app: AppInstance, running: boolean): Promise<void> {
-	// Inventory changes preserve a client's own pause choice. Only resume
-	// automatically if the host interrupted an active receiver.
-	if (!running && app._hostRunning !== false) {
-		app._resumeAfterHostPause = app.running;
-		if (app.running) await app.togglePlay();
-	} else if (running && app._hostRunning === false && app._resumeAfterHostPause) {
-		await app.startStream(true);
-	}
-	app._hostRunning = running;
-}
-
-/** The workspace owns hardware membership and one remote connection. Each view owns its DSP. */
+/** The workspace owns hardware membership. Each view owns its DSP. */
 export function createWorkspace(Receiver: ReceiverComponent) {
 	const runtime = new WorkspaceRuntime();
 	return {
-		components: { Receiver, UiButton, UiNotice },
+		components: { Receiver, UiButton },
 		template: workspaceTemplate,
 		data() {
 			return {
 				receivers: [{ id: 'local-1', label: 'Receiver 1', settingsKey: 'SDRSetting', status: 'Disconnected' }] as ReceiverEntry[],
 				selectedId: 'local-1',
-				mode: 'none',
 				error: '',
-				remoteStatus: '',
-				shareLink: '',
 				controller: null as WorkspaceInstance | null,
-				remoteCapabilityIssue: null as CapabilityIssue | null,
 				bookmarks: [] as Bookmark[],
 			};
 		},
@@ -75,12 +46,9 @@ export function createWorkspace(Receiver: ReceiverComponent) {
 			};
 			navigator.usb?.addEventListener('disconnect', disconnected);
 			this._removeUsbListener = () => navigator.usb?.removeEventListener('disconnect', disconnected);
-			const hostId = new URLSearchParams(window.location.search).get('connect');
-			if (hostId) Promise.resolve(this.connectRemote(hostId)).catch((error: unknown) => console.error(error));
 		},
 		beforeUnmount(this: WorkspaceInstance) {
 			this._removeUsbListener?.();
-			runtime.transport?.close();
 			runtime.mediaSession?.dispose();
 		},
 		methods: {
@@ -108,30 +76,6 @@ export function createWorkspace(Receiver: ReceiverComponent) {
 			removeReceiver(this: WorkspaceInstance, id: string) {
 				return removeReceiver.call(this, runtime, id);
 			},
-			broadcastReceivers(this: WorkspaceInstance, clientId?: string) {
-				return broadcastReceivers.call(this, runtime, clientId);
-			},
-			attachHostReceiver(this: WorkspaceInstance, app: AppInstance) {
-				return attachHostReceiver.call(this, runtime, app);
-			},
-			startSharing(this: WorkspaceInstance) {
-				return startSharing.call(this, runtime);
-			},
-			stopSharing(this: WorkspaceInstance) {
-				return stopSharing.call(this, runtime);
-			},
-			regenerateShareCode(this: WorkspaceInstance) {
-				return regenerateShareCode.call(this, runtime);
-			},
-			connectRemote(this: WorkspaceInstance, hostId: string) {
-				return connectRemote.call(this, runtime, hostId);
-			},
-			applyReceivers(this: WorkspaceInstance, inventory: ReceiverInventory[], hostId: string) {
-				return applyReceivers.call(this, runtime, inventory, hostId);
-			},
-			disconnectRemote(this: WorkspaceInstance) {
-				return disconnectRemote.call(this, runtime);
-			},
 		},
 	};
 }
@@ -141,8 +85,6 @@ class WorkspaceRuntime {
 	instances = new Map<string, AppInstance>();
 	ready = new Map<string, (app: AppInstance | null) => void>();
 	claims = new Map<USBDevice, string>();
-	transport: WebRTCHandler | null = null;
-	manifestQueue = Promise.resolve();
 	legacyMigrationClaimed = false;
 	mediaSession?: WorkspaceMediaSession;
 }
@@ -169,9 +111,8 @@ function registerReceiver(this: WorkspaceInstance, runtime: WorkspaceRuntime, id
 			const entry = this.receivers.find((item: ReceiverEntry) => item.id === id);
 			if (!entry) return;
 			entry.status = app.running ? 'Receiving' : app.connected ? 'Paused' : 'Disconnected';
-			if (app.info.boardName && !entry.remote) entry.label = entry.deviceLabel || app.info.boardName;
+			if (app.info.boardName) entry.label = entry.deviceLabel || app.info.boardName;
 			this.updateMediaSession();
-			if (this.mode === 'host') this.broadcastReceivers();
 		},
 	);
 	this.updateMediaSession();
@@ -218,7 +159,6 @@ async function connectDevice(
 	source: AppInstance,
 	device: USBDevice | 'mock' | 'birria',
 ) {
-	if (this.mode === 'client') return;
 	if ([source._connectingDevice, source._removing].some(Boolean)) return;
 	if (typeof device !== 'string' && this.isDeviceConnected(device)) {
 		source.showMsg('This SDR is already connected.');
@@ -249,9 +189,6 @@ async function connectDevice(
 			return;
 		}
 		app._initAudioCtx();
-		if (this.mode === 'host') await this.attachHostReceiver(app);
-		await this.$nextTick();
-		this.broadcastReceivers();
 	} catch (error) {
 		if (useLegacy && !app.connected) runtime.legacyMigrationClaimed = false;
 		if (typeof device !== 'string') runtime.claims.delete(device);
@@ -294,7 +231,7 @@ async function removeReceiver(this: WorkspaceInstance, runtime: WorkspaceRuntime
 	if (app) app._removing = true;
 	// Keep the last local receiver mounted while USB/audio shut down. Recreating
 	// it leaves the workspace empty and needlessly initializes another worker.
-	if (app && this.mode !== 'client' && this.receivers.length === 1) {
+	if (app && this.receivers.length === 1) {
 		return disconnectLastLocalReceiver.call(this, runtime, app);
 	}
 	// Remove membership before awaiting teardown so late initialization cannot register.
@@ -307,11 +244,7 @@ async function removeReceiver(this: WorkspaceInstance, runtime: WorkspaceRuntime
 	if (this.selectedId === id) this.selectReceiver(this.receivers[0]?.id || '');
 	await disposeReceiver(app);
 	if (this.selectedId === id) this.selectedId = this.receivers[0]?.id || '';
-	this.broadcastReceivers();
-	if (!this.receivers.length && this.mode !== 'client') {
-		await this.stopSharing();
-		await this.newReceiver();
-	}
+	if (!this.receivers.length) await this.newReceiver();
 	this.selectReceiver(this.selectedId);
 }
 
@@ -346,269 +279,4 @@ async function disconnectLastLocalReceiver(this: WorkspaceInstance, runtime: Wor
 		app._removing = false;
 		this.updateMediaSession();
 	}
-	this.broadcastReceivers();
-	await this.stopSharing();
-}
-
-function broadcastReceivers(this: WorkspaceInstance, runtime: WorkspaceRuntime, clientId?: string) {
-	if (this.mode !== 'host' || !runtime.transport) return;
-	const command: ReceiverCommand = {
-		type: 'receivers',
-		receivers: this.receivers
-			.filter((entry: ReceiverEntry) => runtime.instances.get(entry.id)?.connected)
-			.map((entry: ReceiverEntry) => {
-				const app = runtime.instances.get(entry.id)!;
-				return {
-					id: entry.id,
-					name: entry.label,
-					running: app.running,
-					radio: { ...app.radio },
-					gains: { ...app.gains },
-					locks: { ...app.locks },
-					capabilities: app.deviceCapabilities,
-				};
-			}),
-	};
-	if (clientId) runtime.transport.sendCommandTo(clientId, command);
-	else runtime.transport.sendCommand(command);
-}
-
-async function attachHostReceiver(this: WorkspaceInstance, runtime: WorkspaceRuntime, app: AppInstance) {
-	if (!runtime.transport || app._receiverTransport) return;
-	app._receiverTransport = markRaw(
-		new ReceiverTransport(app.receiverId, runtime.transport, () => {
-			Promise.resolve((() => this.removeReceiver(app.receiverId))()).catch((error: unknown) => console.error(error));
-		}),
-	);
-	await app.startRemoteHost();
-	app.remoteLink = this.shareLink;
-	for (const clientId of runtime.transport.getConnectedClientIds()) app._webrtc?.onStatusChange?.({ status: 'client-connected', clientId });
-}
-
-async function startSharing(this: WorkspaceInstance, runtime: WorkspaceRuntime) {
-	if (this.mode === 'host') return;
-	this.remoteCapabilityIssue = remoteConnectionIssue();
-	if (this.remoteCapabilityIssue) return;
-	if (![...runtime.instances.values()].some((app) => app.running && app.connected)) {
-		this.error = 'Start an SDR before sharing.';
-		return;
-	}
-	this.error = '';
-	this.mode = 'host';
-	runtime.transport = markRaw(new WebRTCHandler(true, null, localStorage.getItem('browsdr-share-code')));
-	runtime.transport.onStatusChange = (status) => {
-		if (status.status === 'ready') {
-			const code = status.id.replace(PEER_ID_PREFIX, '');
-			localStorage.setItem('browsdr-share-code', code);
-			this.shareLink = `${window.location.origin}${import.meta.env.BASE_URL}?connect=${code}`;
-		}
-		if (status.status === 'client-connected') this.broadcastReceivers(status.clientId);
-		for (const app of runtime.instances.values()) {
-			if (!app._receiverTransport) continue;
-			app._webrtc?.onStatusChange?.(status);
-			app.remoteLink = this.shareLink;
-		}
-		if (status.status === 'error') {
-			this.error = `Sharing error: ${status.error}`;
-			Promise.resolve(this.stopSharing()).catch((error: unknown) => console.error(error));
-		}
-	};
-	runtime.transport.onCommand = (clientId: string, command: ReceiverCommand) => {
-		const app = runtime.instances.get(command.receiverId ?? '');
-		if (command.type === 'clientInfo') {
-			for (const receiver of runtime.instances.values()) receiver._webrtc?.receiveHostCommand(clientId, command);
-		} else if (app?._receiverTransport) app._webrtc?.receiveHostCommand(clientId, command);
-	};
-	try {
-		for (const app of runtime.instances.values()) if (app.connected) await this.attachHostReceiver(app);
-		const result = await runtime.transport.init();
-		if (!result) throw new Error('PeerJS could not initialize');
-	} catch (error) {
-		this.error = errorMessage(error);
-		await this.stopSharing();
-	}
-}
-
-async function stopSharing(this: WorkspaceInstance, runtime: WorkspaceRuntime) {
-	if (this.mode !== 'host') return;
-	const previous = runtime.transport;
-	runtime.transport = null;
-	this.mode = 'none';
-	previous?.close();
-	for (const app of runtime.instances.values()) {
-		for (const client of app.remoteClients) await app.backend.removeRemoteClient(client.id);
-		app._receiverTransport = app._webrtc = null;
-		app.remoteMode = 'none';
-		app.remoteClients = [];
-		app.remoteLink = '';
-	}
-	this.shareLink = '';
-}
-
-async function regenerateShareCode(this: WorkspaceInstance, _runtime: WorkspaceRuntime) {
-	await this.stopSharing();
-	localStorage.removeItem('browsdr-share-code');
-	await this.startSharing();
-}
-
-async function connectRemote(this: WorkspaceInstance, runtime: WorkspaceRuntime, hostId: string) {
-	if (this.mode === 'client') return;
-	this.remoteCapabilityIssue = remoteConnectionIssue();
-	if (this.remoteCapabilityIssue) return;
-	this.error = '';
-	await this.stopSharing();
-	this.mode = 'client';
-	for (const entry of [...this.receivers]) await this.removeReceiver(entry.id);
-	this.remoteStatus = 'Connecting to remote host…';
-	runtime.transport = markRaw(new WebRTCHandler(false, PEER_ID_PREFIX + hostId));
-	const connection = runtime.transport;
-	const enqueue = (operation: () => Promise<void>) => {
-		runtime.manifestQueue = runtime.manifestQueue
-			.then(async () => {
-				if (runtime.transport === connection) await operation();
-			})
-			.catch((error) => {
-				this.error = errorMessage(error);
-			});
-	};
-	runtime.transport.onCommand = (command: ReceiverCommand) => {
-		if (command.type === 'receivers') enqueue(() => this.applyReceivers(command.receivers, hostId));
-		else
-			enqueue(async () => {
-				// Older single-receiver hosts have no inventory or receiver envelope.
-				if (!command.receiverId && !this.receivers.length && command.type === 'sync' && command.radio)
-					await this.applyReceivers(
-						[
-							{
-								id: 'legacy',
-								name: 'Remote SDR',
-								running: true,
-								radio: command.radio,
-								gains: command.gains ?? {},
-								locks: command.locks ?? {},
-								capabilities: command.capabilities ?? null,
-							},
-						],
-						hostId,
-					);
-				const id = command.receiverId || this.receivers[0]?.id;
-				runtime.instances.get(id)?._webrtc?.receiveClientCommand(command);
-			});
-	};
-	const routeChunk = (kind: 'onFftChunk' | 'onAudioChunk', chunk: ArrayBuffer) => {
-		const packet = unpackReceiverChunk(chunk);
-		if (!packet || runtime.transport !== connection) return;
-		const id = packet.receiverId || this.receivers[0]?.id;
-		runtime.instances.get(id)?._webrtc?.[kind]?.(packet.payload);
-	};
-	runtime.transport.onFftChunk = (chunk) => routeChunk('onFftChunk', chunk);
-	runtime.transport.onAudioChunk = (chunk) => routeChunk('onAudioChunk', chunk);
-	runtime.transport.onStatusChange = (status) => {
-		if (runtime.transport !== connection) return;
-		if (status.status === 'connected') {
-			this.remoteStatus = 'Waiting for receivers…';
-			let deviceId = localStorage.getItem('browsdr-device-id');
-			if (!deviceId) {
-				deviceId = crypto.randomUUID();
-				localStorage.setItem('browsdr-device-id', deviceId);
-			}
-			fetch('/api/geo')
-				.then((response) => response.json())
-				.then((data: unknown) =>
-					connection.sendCommand({
-						type: 'clientInfo',
-						country: isRecord(data) && typeof data.country === 'string' ? data.country : 'XX',
-						deviceId,
-					}),
-				)
-				.catch(() => connection.sendCommand({ type: 'clientInfo', country: 'XX', deviceId }));
-		}
-		if (status.status === 'error' || status.status === 'disconnected') {
-			this.error = ('error' in status ? status.error : '') || 'Disconnected from host';
-			Promise.resolve(this.disconnectRemote()).catch((error: unknown) => console.error(error));
-		}
-	};
-	try {
-		if (!(await runtime.transport.init())) throw new Error('PeerJS could not initialize');
-	} catch (error) {
-		this.error = errorMessage(error);
-		await this.disconnectRemote();
-	}
-}
-
-async function applyReceivers(this: WorkspaceInstance, runtime: WorkspaceRuntime, inventory: ReceiverInventory[], hostId: string) {
-	if (!Array.isArray(inventory) || this.mode !== 'client' || !runtime.transport) return;
-	const valid = inventory.filter(validReceiverInventory);
-	const connection = runtime.transport;
-	const selected = this.selectedId;
-	for (const entry of [...this.receivers]) if (!valid.some((item) => item.id === entry.id)) await this.removeReceiver(entry.id);
-	for (const item of valid) {
-		if (!remoteConnectionActive(this, runtime, connection)) return;
-		let app: AppInstance | null | undefined = runtime.instances.get(item.id);
-		if (!app) {
-			app = await this.newReceiver({
-				id: item.id,
-				label: item.name || 'Remote SDR',
-				settingsKey: `SDRSetting:remote:${hostId}:${item.id}`,
-				status: 'Connecting',
-				remote: true,
-			});
-			if (!app || !remoteConnectionActive(this, runtime, connection)) return;
-			await initializeRemoteReceiver.call(this, app, item, connection, hostId);
-			if (!remoteConnectionActive(this, runtime, connection)) return;
-			app.audioUnlockPendingId = hostId;
-		}
-		const entry = this.receivers.find((entry: ReceiverEntry) => entry.id === item.id);
-		if (entry) entry.label = item.name || 'Remote SDR';
-		app.handleRemoteCommand({
-			type: 'sync',
-			radio: item.radio,
-			gains: item.gains,
-			locks: item.locks,
-			capabilities: item.capabilities,
-		});
-		await syncReceiverAvailability(app, item.running !== false);
-	}
-	this.selectReceiver(runtime.instances.has(selected) ? selected : this.receivers[0]?.id || '');
-	this.remoteStatus = this.receivers.length ? 'Connected to host' : 'Host has no connected receivers';
-}
-
-async function disconnectRemote(this: WorkspaceInstance, runtime: WorkspaceRuntime) {
-	if (this.mode !== 'client' || this._disconnecting) return;
-	this._disconnecting = true;
-	const previous = runtime.transport;
-	runtime.transport = null;
-	runtime.manifestQueue = Promise.resolve();
-	previous?.close();
-	for (const entry of [...this.receivers]) await this.removeReceiver(entry.id);
-	this.mode = 'none';
-	window.history.replaceState({}, document.title, '/');
-	await this.newReceiver();
-	this._disconnecting = false;
-}
-
-async function initializeRemoteReceiver(
-	this: WorkspaceInstance,
-	app: AppInstance,
-	item: ReceiverInventory,
-	connection: WebRTCHandler,
-	hostId: string,
-) {
-	Object.assign(app.radio, item.radio);
-	if (app.vfos.length && Math.abs(app.vfos[0].freq - item.radio.centerFreq) > item.radio.sampleRate / 2e6)
-		app.vfos[0].freq = item.radio.centerFreq;
-	app._receiverTransport = markRaw(
-		new ReceiverTransport(item.id, connection, () => {
-			Promise.resolve((() => this.disconnectRemote())()).catch((error: unknown) => console.error(error));
-		}),
-	);
-	await app.connectRemoteClient(hostId);
-}
-
-function validReceiverInventory(item: ReceiverInventory): boolean {
-	return typeof item?.id === 'string' && Boolean(item.id) && Boolean(item.radio);
-}
-
-function remoteConnectionActive(workspace: WorkspaceInstance, runtime: WorkspaceRuntime, connection: WebRTCHandler): boolean {
-	return runtime.transport === connection && workspace.mode === 'client';
 }

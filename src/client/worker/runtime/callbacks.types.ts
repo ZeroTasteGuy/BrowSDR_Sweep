@@ -5,7 +5,6 @@ import type { AcarsMessage } from '@/worker/decoders/acars/types';
 import type { AdsbMessage } from '@/worker/decoders/adsb/types';
 import type { DSDStatus } from '@/worker/decoders/dsd/types';
 import type { Rtl433Message, POCSAGMessage, POCSAGStatus, RDSMessage } from '@/worker/decoders/types';
-import type { PerfReport } from './types';
 
 export type SamplesCallback = (samples: Float32Array) => void;
 /** The peak trace of a batch and its `count` waterfall rows back to back; resolves once they are drawn. */
@@ -23,5 +22,3 @@ export type AcarsCallback = DecoderCallback<AcarsMessage>;
 export type AdsbCallback = DecoderCallback<AdsbMessage>;
 export type Rtl433Callback = DecoderCallback<Rtl433Message>;
 export type DsdCallback = (index: number, status: DSDStatus) => void;
-export type HostCallback<T extends unknown[]> = (clientId: string, ...args: T) => void;
-export type HostStats = PerfReport & { source: string; channelization: { bands: number; vfos: number; sampleRate: number } };

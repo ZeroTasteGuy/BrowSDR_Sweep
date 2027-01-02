@@ -172,7 +172,6 @@ describe('sweep defaults', () => {
 		const receiver = (deviceType) => ({
 			sweep: { enabled: true },
 			connected: true,
-			remoteMode: 'none',
 			deviceCapabilities: { deviceType },
 			sweepAvailable: sweepMethods.sweepAvailable,
 		});

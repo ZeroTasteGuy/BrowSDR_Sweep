@@ -42,7 +42,7 @@ export const autoGainMethods = {
 		Object.assign(this.autoGain, { target: preset.target, allowAmp: !!preset.allowAmp, enabled: true });
 	},
 	autoGainLoopWanted(this: AppInstance) {
-		return this.autoGain.enabled && this.running && this.connected && this.remoteMode !== 'client' && this.autoGainSupported();
+		return this.autoGain.enabled && this.running && this.connected && this.autoGainSupported();
 	},
 	/** Write gains without counting it as a manual change, which would switch auto gain off. */
 	async setGainsFromCode(this: AppInstance, gains: Record<string, number>) {
@@ -133,7 +133,11 @@ export const autoGainMethods = {
 		}
 	},
 	autoGainSupported(this: AppInstance) {
-		return this.gains['Receive Mode'] !== 1 && ['limesdr', 'hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '');
+		return (
+			!this.viewer &&
+			this.gains['Receive Mode'] !== 1 &&
+			['limesdr', 'hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '')
+		);
 	},
 	autoGainControls(this: AppInstance) {
 		const type = this.deviceCapabilities?.deviceType;
@@ -208,7 +212,6 @@ export const autoGainMethods = {
 			await this.$nextTick();
 			this.autoGain.active = false;
 			this.saveSetting();
-			if (this.remoteMode === 'host' && this._webrtc) this._webrtc.sendCommand({ type: 'sync', gains: this.gains, locks: this.locks });
 		}
 	},
 };
@@ -232,8 +235,7 @@ function createAutoGainGuard(this: AppInstance, capabilities: DeviceCapabilities
 	const config = () =>
 		JSON.stringify([this.radio.centerFreq, this.radio.sampleRate, this.radio.frequencyShift, this.gains['RX Channel'], this.gains.Antenna]);
 	const initial = config();
-	const valid = () =>
-		this.running && this.connected && this.deviceCapabilities === capabilities && this.remoteMode !== 'client' && config() === initial;
+	const valid = () => this.running && this.connected && this.deviceCapabilities === capabilities && config() === initial;
 	return valid;
 }
 
@@ -256,7 +258,7 @@ async function applyGainChanges(
 }
 
 function canAdjustGains(app: AppInstance): boolean {
-	return !app.autoGain.active && app.running && app.connected && app.remoteMode !== 'client' && app.autoGainSupported();
+	return !app.autoGain.active && app.running && app.connected && app.autoGainSupported();
 }
 
 function startWithMinimumGain(capabilities: DeviceCapabilities | null, gains: Record<string, number>) {
@@ -397,6 +399,5 @@ async function applyLoopGains(this: AppInstance, names: string[], nextGains: Rec
 		await this.$nextTick();
 		this.autoGain.active = false;
 		this.saveSetting();
-		if (this.remoteMode === 'host' && this._webrtc) this._webrtc.sendCommand({ type: 'sync', gains: this.gains, locks: this.locks });
 	}
 }

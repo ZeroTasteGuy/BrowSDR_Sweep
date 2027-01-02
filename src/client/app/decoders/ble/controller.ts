@@ -22,11 +22,6 @@ export const bleMethods = {
 		const target = BLE_CHANNELS.find((item) => item.channel === channel);
 		const vfo = this.vfos[index];
 		if (!target || !vfo || this.ble.tuning) return false;
-		if (this.remoteMode === 'client') {
-			this.showMsg('Tune the host receiver to a BLE channel, then enable decoding.');
-			return false;
-		}
-		// Center-frequency locks restrict remote clients; the local receiver owner can still tune.
 		if (this.autoGain.active) {
 			this.showMsg('Finish or cancel automatic gain adjustment before tuning BLE.');
 			return false;
@@ -60,12 +55,11 @@ export const bleMethods = {
 			vfo.ble = decoding && (!scanVfo || this.ble.scanVfo === scanVfo);
 			this.updateAllBackendVfoParams();
 			this.saveSetting();
-			if (this.remoteMode === 'host') this._webrtc?.sendCommand({ type: 'sync', radio: this.radio, gains: this.gains, locks: this.locks });
 		}
 		return true;
 	},
 	async startBleScan(this: AppInstance): Promise<void> {
-		if (!this.running || this.remoteMode === 'client' || this.ble.tuning || this.ble.scanning) return;
+		if (!this.running || this.ble.tuning || this.ble.scanning) return;
 		const vfo = this.vfos[this.activeVfoIndex];
 		if (!vfo) return;
 		this.ble.message = '';
@@ -112,7 +106,6 @@ function schedule(receiver: AppInstance, channelIndex: number): void {
 				if (
 					!receiver.running ||
 					receiver._disposed ||
-					receiver.remoteMode === 'client' ||
 					index < 0 ||
 					!vfo?.ble ||
 					receiver.autoGain.active ||

@@ -3,6 +3,7 @@ import { restoreDeviceGains } from './gain-settings';
 import type { PairedSdr } from './types';
 import { errorMessage, errorName } from '@/platform/errors';
 import { birriaBridgeUrl } from '@/devices/birria/device';
+import type { SharedView, ShareStatus } from '@/devices/birria/types';
 import { birriaCanTune } from '@/devices/birria/sweep';
 import type { AppInstance } from '@/app/core/receiver.types';
 import * as Comlink from 'comlink';
@@ -11,7 +12,6 @@ import { localUsbIssue } from '@/platform/browser-capabilities';
 
 export const connectionMethods = {
 	async connect(this: AppInstance) {
-		if (this.remoteMode === 'client' || this.workspace?.mode === 'client') return;
 		this.usbCapabilityIssue = localUsbIssue();
 		if (this.usbCapabilityIssue) {
 			this.devicePicker.devices = [];
@@ -47,7 +47,6 @@ export const connectionMethods = {
 	},
 
 	async pairNewDevice(this: AppInstance) {
-		if (this.remoteMode === 'client' || this.workspace?.mode === 'client') return;
 		this.usbCapabilityIssue = localUsbIssue();
 		if (this.usbCapabilityIssue) {
 			this.devicePicker.show = true;
@@ -131,13 +130,16 @@ export const connectionMethods = {
 		this.info.device = null;
 		if ((kind === 'mock' && !import.meta.env.DEV) || !this.backend) return;
 		this._initAudioCtx(); // create AudioContext within user gesture
-		const label = kind === 'mock' ? 'Mock SDR' : 'the Wi-Fi stick';
-		this.connectProblem = '';
-		this.showMsg(`Connecting ${label}...`);
+		const label = this.viewer ? 'the shared view' : kind === 'mock' ? 'Mock SDR' : 'the Wi-Fi stick';
+		if (!this.viewer) {
+			this.connectProblem = '';
+			this.showMsg(`Connecting ${label}...`);
+		}
 		try {
-			const ok = await this.backend.open(kind, kind === 'birria' ? birriaBridgeUrl() : undefined);
+			const ok = await this.backend.open(kind, kind === 'birria' ? birriaBridgeUrl() : undefined, this.viewer);
 			if (ok) {
 				this.connected = true;
+				this.connectProblem = '';
 				await this.backend.setNoticeCallback(Comlink.proxy((message: string, lost: boolean) => this.onDeviceNotice(message, lost)));
 				this.receptionStalled = false;
 				this.deviceMessage = '';
@@ -164,10 +166,26 @@ export const connectionMethods = {
 					await this.$nextTick();
 					useSupportedSampleRate(this, caps.sampleRates);
 				}
+				if (kind === 'birria')
+					await this.backend.setShareCallback(
+						Comlink.proxy((status: ShareStatus) => {
+							this.share = status;
+						}),
+					);
 				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 
 				this.sidebarOpen = false;
 				this.showMsg(`Connected to ${label}`);
+				if (this.viewer) {
+					// The other side says what to show, and when.
+					this.sharedView = null;
+					await this.backend.setViewCallback(
+						Comlink.proxy((view: SharedView | null) => {
+							this.showSharedView(view).catch((error: unknown) => console.error(error));
+						}),
+					);
+					return;
+				}
 				// Sweep mode is still on after a lost connection; carry on with it.
 				if (this.sweepMode() || this.fastLiveView()) await this.startSweep();
 				else await this.startStream();
@@ -192,12 +210,12 @@ export const connectionMethods = {
 			if (this.running) await this.togglePlay();
 			await this.backend.close();
 			this.connected = false;
+			this.share = null;
 			this.deviceCapabilities = null;
 		})().catch((error: unknown) => console.error(error));
 	},
 	async disconnect(this: AppInstance) {
 		if (this.workspace) {
-			if (this.remoteMode === 'client') return this.workspace.disconnectRemote();
 			return this.workspace.removeReceiver(this.receiverId);
 		}
 		return this._disconnectReceiver();
@@ -209,35 +227,12 @@ export const connectionMethods = {
 		if (this.autoGain.active) this.cancelAutoGain();
 		if (this.workspace) {
 			this.stopWhisper();
-			this._receiverTransport = this._webrtc = null;
-			this.remoteMode = 'none';
 			if (this.running) await this.togglePlay();
 			await this.backend.close();
 			this.connected = false;
+			this.share = null;
 			return;
 		}
-		if (this.remoteMode === 'client' && this._webrtc) {
-			this._webrtc.close();
-			this._webrtc = null;
-			this.remoteMode = 'none';
-			if (this.running) await this.togglePlay();
-			this.connected = false;
-			this.deviceCapabilities = null;
-			this.showMsg('Disconnected from remote device');
-			// Clear the URL
-			window.history.replaceState({}, document.title, '/');
-			return;
-		}
-
-		if (this.remoteMode === 'host' && this._webrtc) {
-			this._webrtc.close();
-			this._webrtc = null;
-			this.remoteMode = 'none';
-			this.remoteClients = [];
-			this.showRemoteClientsDialog = false;
-			this.showMsg('Remote sharing stopped');
-		}
-
 		if (this.running) await this.togglePlay();
 		await this.backend.close();
 		this.connected = false;
@@ -312,7 +307,7 @@ export const connectionMethods = {
 				navigator.mediaSession.setActionHandler('pause', null);
 				navigator.mediaSession.setActionHandler('stop', null);
 			}
-		} else if ((this.sweepMode() && this.remoteMode === 'none') || this.fastLiveView()) {
+		} else if (this.sweepMode() || this.fastLiveView()) {
 			await this.startSweep();
 		} else {
 			await this.startStream(isRestart);
@@ -328,8 +323,7 @@ export const connectionMethods = {
 		if (usbOnly) this.fps = 0;
 
 		// Set running=true synchronously so drawSpectrum() isn't blocked by the
-		// `if (!this.running)` guard while we're awaiting startRxStream(). For
-		// remote clients, WebRTC FFT chunks can arrive before that await resolves.
+		// `if (!this.running)` guard while we're awaiting startRxStream().
 		this.running = true;
 
 		const opts = {
@@ -419,20 +413,14 @@ export const connectionMethods = {
 		}
 
 		// Add additional VFOs beyond the first (which is created by default in the worker).
-		// In client mode, notify the host via WebRTC instead of calling the mock backend.
-		if (this.remoteMode === 'client' && this._receiverTransport) this._webrtc?.sendCommand({ type: 'resetRemoteVfos' });
 		for (let i = 1; i < this.vfos.length; i++) {
-			if (this.remoteMode === 'client' && this._webrtc) {
-				this._webrtc?.sendCommand({ type: 'addRemoteVfo' });
-			} else {
-				await this.backend.addVfo();
-			}
+			await this.backend.addVfo();
 		}
 
 		// Starting reception preserves the user's saved mute states.
 		this.toggleVfoCheckbox(0);
 
-		// Send all VFO params to worker (or host in client mode)
+		// Send all VFO params to worker
 		for (let i = 0; i < this.vfos.length; i++) {
 			this.updateBackendVfoParams(i);
 		}
@@ -447,10 +435,6 @@ function startReceiverStatsPolling(this: AppInstance) {
 	this._statsTimer = setInterval(() => {
 		(async () => {
 			if (this.backend && this.running) {
-				// Remote clients receive squelch state via WebRTC 'squelchState'
-				// commands (see remote.ts). Skip local polling so the host-provided
-				// data isn't overwritten with stale all-false values from the mock backend.
-				if (this.remoteMode === 'client') return;
 				const stats = await this.backend.getDspStats();
 				if (!this.running) return;
 				this.dspStats = stats;
@@ -531,9 +515,8 @@ function prepareLiveView(app: AppInstance) {
 	clearDecoderSources(app);
 }
 
-/** The start screen shows why there is no picture; only while sharing, when it isn't up, does it take a message. */
+/** The start screen shows why there is no picture. */
 function reportProblem(app: AppInstance, message: string) {
 	app.connectProblem = message;
-	if (app.remoteMode === 'none') app.snackbar.show = false;
-	else app.showMsg(message);
+	app.snackbar.show = false;
 }

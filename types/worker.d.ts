@@ -8,11 +8,6 @@ declare namespace Cloudflare {
 	interface Env {
 		DATABASES: R2Bucket;
 		ASSETS: Fetcher;
-		EXPRESS_TURN_URL: string;
-		EXPRESS_TURN_USER: string;
-		EXPRESS_TURN_PASS: string;
-		TURN_KEY_ID: string;
-		TURN_KEY_API_TOKEN: string;
 	}
 }
 interface BrowSdrWorkerEnv extends Cloudflare.Env {}
@@ -20,7 +15,6 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "EXPRESS_TURN_URL" | "EXPRESS_TURN_USER" | "EXPRESS_TURN_PASS" | "TURN_KEY_ID" | "TURN_KEY_API_TOKEN">> {}
 }
 
 // Begin runtime types

@@ -12,22 +12,20 @@ import type { AdsbMessage } from '@/worker/decoders/adsb/types';
 import type { WhisperChunkMeta, WhisperVfoState } from '@/app/decoders/whisper.types';
 import type { WatchOptions, WatchStopHandle } from 'vue';
 import type { Remote } from 'comlink';
+import type { SharedView } from '@/devices/birria/types';
 import type { Backend } from '@/worker/runtime/backend';
 import type { createAppData } from './state';
 import type { AutoLevels } from '@/display/auto-levels';
 import type { Waterfall, WaterfallGL } from '@/display/utils';
 import type { WaterfallPalette } from '@/display/types';
 import type { HighResolutionWaterfall } from '@/display/waterfall-gl';
-import type { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
-import type { WebRTCHandler } from '@/remote/webrtc';
-import type { ReceiverTransport } from '@/remote/receiver-transport';
+import type { WaterfallClock } from '@/display/spectrum-rate';
 import type { Vfo } from './types';
 import type { WorkspaceInstance } from '@/app/workspace/types';
 import type { WhisperMessage } from '@/transcription/types';
 import type { RDSMessage, POCSAGMessage, POCSAGStatus, Rtl433Protocol, Rtl433Message } from '@/worker/decoders/types';
 import type { PocsagLogEntry } from '@/app/decoders/types';
 import type { DSDStatus } from '@/worker/decoders/dsd/types';
-import type { ReceiverCommand } from '@/remote/types';
 
 export interface ReceiverInternals {
 	receiverId: string;
@@ -58,7 +56,6 @@ export interface ReceiverInternals {
 	_waterfallEngine: (Waterfall | WaterfallGL | HighResolutionWaterfall) & { destroy?: () => void };
 	_waterfallClock: WaterfallClock;
 	_autoLevels?: AutoLevels;
-	_remoteSpectrumLimiter: SpectrumFrameLimiter;
 	_lastSpectrumData?: Float32Array;
 	_sweepPeak?: Float32Array;
 	_sweepAverage?: Float32Array;
@@ -86,8 +83,6 @@ export interface ReceiverInternals {
 	_whisperChunkId: number;
 	_whisperChunkMeta: Record<number, WhisperChunkMeta>;
 	_whisperVfoStates: Record<number, WhisperVfoState>;
-	_webrtc: WebRTCHandler | ReceiverTransport | null;
-	_receiverTransport: ReceiverTransport | null;
 	_cleanup: Array<() => void>;
 	_canvasCleanup?: () => void;
 	_disposed?: boolean;
@@ -100,7 +95,6 @@ export interface ReceiverInternals {
 	_deviceMessageAt?: number;
 	_snackbarTimer?: ReturnType<typeof setTimeout>;
 	_disconnecting?: boolean;
-	_applyingSync?: boolean;
 	/** Identifies the running continuous auto gain loop. */
 	_autoGainLoop?: number | null;
 	/** Set while code, not the user, writes `gains`. */
@@ -111,15 +105,12 @@ export interface ReceiverInternals {
 	_waterfallSmoothed?: Float32Array;
 	/** Reused for lines that need resampling to renderSize. */
 	_waterfallRow?: Float32Array<ArrayBuffer>;
-	_hostRunning?: boolean;
-	_resumeAfterHostPause?: boolean;
 	_pendingImportFile: File | null;
 }
 
 export type AppInstance = Omit<ReturnType<typeof createAppData>, 'backend'> & ReceiverInternals & ReceiverMethods;
 
 export interface ReceiverMethods {
-	copyRemoteLink(): void;
 	togglePanel(key: string): void;
 	toggleBookmarkCategory(collKey: string): void;
 	formatFreq(mhz?: number): string;
@@ -137,7 +128,6 @@ export interface ReceiverMethods {
 	sidebarShown(): boolean;
 	startSplitDrag(e: PointerEvent): void;
 	closeSidebar(): void;
-	unlockAndConnect(): void;
 	_initAudioCtx(): void;
 	_createSilentAudioEl(): HTMLAudioElement;
 	connect(): Promise<void>;
@@ -255,15 +245,10 @@ export interface ReceiverMethods {
 	toggleDisplayLock(): void;
 	handleWheelZoom(e: WheelEvent, rect: DOMRect): void;
 	applyZoomToEngine(): void;
-	applySharedChannelization(): void;
-	startRemoteHost(): Promise<void>;
-	connectRemoteClient(hostId: string): Promise<void>;
-	regenerateShareCode(): Promise<void>;
-	connectToRemoteId(id: string): Promise<void>;
-	removeRecentRemoteId(id: string): void;
-	handleRemoteCommand(clientIdOrCmd: string | ReceiverCommand, cmdOrUndefined?: ReceiverCommand): void;
-	kickRemoteClient(clientId: string): void;
-	remoteClientDuration(connectedAt: number): string;
+	setSharing(on: boolean): Promise<void>;
+	shareQrCode(): string;
+	showSharedView(view: SharedView | null): Promise<void>;
+	keepViewing(): void;
 	autoGainSupported(): boolean;
 	autoGainControls(): string;
 	cancelAutoGain(): void;

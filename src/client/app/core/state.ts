@@ -9,7 +9,9 @@ import type { RdsLogEntry, Rtl433LogEntry, PocsagLogEntry, RdsStations } from '@
 import type { WhisperLogEntry } from '@/app/decoders/whisper.types';
 import type { VfoConflictSubsetOption, VfoConflictOption, VfoActivityStats } from '@/app/core/types';
 import type { PairedDevices } from '@/app/radio/types';
-import type { RemoteClients, DspStats } from '@/remote/types';
+import type { DspStats } from '@/worker/runtime/types';
+import type { SharedView, ShareStatus } from '@/devices/birria/types';
+import { isViewer } from '@/devices/birria/viewer';
 import type { Remote } from 'comlink';
 import type { Backend } from '@/worker/runtime/backend';
 import type { DeviceCapabilities, RxLevel, AutoGainMode, SdrDeviceInfo } from '@/radio/types';
@@ -34,19 +36,13 @@ export function createAppData() {
 		receptionStalled: false,
 		showVfos: SHOW_VFOS,
 		isOnline: navigator.onLine,
-		remoteMode: 'none' as 'none' | 'host' | 'client',
-		remoteStatus: '',
-		remoteLink: '',
-		copyLinkSuccess: false,
-		copyLinkTooltip: 'Copy link',
-		remoteClients: [] as RemoteClients,
-		showRemoteClientsDialog: false,
-		showRemoteConnectDialog: false,
-		remoteConnectId: '',
-		recentRemoteIds: [] as string[],
-		remotePeerId: '',
+		/** This page belongs to another device on the local network: it shows that computer's picture and changes nothing there. */
+		viewer: isViewer(),
+		/** Sharing as the bridge last reported it; null without a bridge that can share. */
+		share: null as ShareStatus | null,
+		/** Only for viewers: what the computer with the stick shows, or null while it receives nothing. */
+		sharedView: null as SharedView | null,
 		...createMessageState(),
-		audioUnlockPendingId: null as string | null,
 		radio: {
 			centerFreq: 100.0,
 			frequencyShift: 0.0,
@@ -74,10 +70,6 @@ export function createAppData() {
 		/** Last gains used in each band, keyed by device type and band. */
 		gainsByBand: {} as Record<string, Record<string, number>>,
 		deviceCapabilities: null as DeviceCapabilities | null,
-		locks: {
-			centerFreq: false,
-			sampleRate: false,
-		} as Record<string, boolean>,
 		vfos: [makeDefaultVfo(100.0)],
 		activeVfoIndex: 0,
 		soloAudioVfo: null as Vfo | null,

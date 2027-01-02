@@ -5,8 +5,7 @@ import { UiButton, UiDialog, UiNotice } from '..';
 
 const usb = {
 	title: 'WebUSB is unavailable',
-	message:
-		'This browser cannot connect to USB SDR devices. Use a browser with WebUSB enabled, such as Chrome or Edge. You can still use a remote receiver or Mock SDR.',
+	message: 'This browser cannot connect to USB SDR devices. Use a browser with WebUSB enabled, such as Chrome or Edge.',
 	href: 'https://caniuse.com/webusb',
 	linkLabel: 'See browsers that support WebUSB',
 };
@@ -18,17 +17,7 @@ export const SecureConnectionRequired: Story = {
 	args: {
 		...usb,
 		title: 'USB connections need a secure connection',
-		message:
-			'Open BrowSDR over HTTPS (or localhost for local development) to connect a USB SDR. You can still use a remote receiver or Mock SDR.',
-	},
-};
-export const MissingWebRtc: Story = {
-	args: {
-		title: 'WebRTC is unavailable',
-		message:
-			'This browser cannot connect to or share a remote receiver. Use a browser with WebRTC enabled. Local USB receivers and Mock SDR remain available.',
-		href: 'https://caniuse.com/rtcpeerconnection',
-		linkLabel: 'See browsers that support WebRTC',
+		message: 'Open BrowSDR over HTTPS (or localhost for local development) to connect a USB SDR.',
 	},
 };
 export const MissingCoreFeature: Story = {

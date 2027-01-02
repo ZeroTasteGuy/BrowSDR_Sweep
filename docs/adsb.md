@@ -3,7 +3,7 @@
 BrowSDR decodes 1090 MHz extended squitter (1090ES) ADS-B from a connected SDR.
 The receiver's DSP worker demodulates IQ, checks Mode S CRCs, and tracks aircraft;
 the browser displays the received aircraft on an interactive map and searchable
-list. Remote receivers decode on the host and forward aircraft data to the client.
+list.
 
 ## Setup
 
@@ -24,8 +24,7 @@ ADS-B uses pulse-position modulation, not WFM. The selected audio mode does not
 configure this independent IQ decoder; leave speaker audio muted for aircraft
 reception.
 The tuning shortcut follows normal VFO tuning: it can adjust the radio center,
-shows the existing conflict dialog if other VFOs cannot fit, and respects remote
-host locks. It leaves the sample rate and decoder/audio settings as chosen.
+shows the existing conflict dialog if other VFOs cannot fit. It leaves the sample rate and decoder/audio settings as chosen.
 The decoder flag is included in saved VFO settings and bookmarks.
 
 On LimeSDR, an antenna connected to **RX1_H** uses **RX1 / LNAH**. A 5 MS/s input
@@ -145,6 +144,6 @@ multilateration, and airspeed-only velocity messages are outside this initial sc
 
 Regression tests cover published Mode S examples, corrupted frames, CPR pairing
 and expiry, pulse bursts across IQ buffer boundaries, the real Rust DDC at multiple
-input rates, receiver controls, remote payload validation, and render isolation.
+input rates, receiver controls, and render isolation.
 Generated IQ tests establish decoder correctness for those fixtures; they do not
 establish reception sensitivity or sustained throughput with a physical antenna.

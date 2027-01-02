@@ -93,19 +93,11 @@ export const bookmarkMethods = {
 				const newCount = bm.vfos.length;
 				// Remove excess VFOs (from the end to avoid index shifting)
 				for (let i = oldCount - 1; i >= newCount; i--) {
-					if (this.remoteMode === 'client' && this._webrtc) {
-						this._webrtc.sendCommand({ type: 'removeRemoteVfo', index: i });
-					} else {
-						await this.backend.removeVfo(i);
-					}
+					await this.backend.removeVfo(i);
 				}
 				// Add missing VFO slots
 				for (let i = oldCount; i < newCount; i++) {
-					if (this.remoteMode === 'client' && this._webrtc) {
-						this._webrtc.sendCommand({ type: 'addRemoteVfo' });
-					} else {
-						await this.backend.addVfo();
-					}
+					await this.backend.addVfo();
 				}
 			}
 

@@ -26,17 +26,6 @@ export function dispatchIqChunk(
 		vfos: plan.bands.reduce((count, band) => count + band.vfos.length, 0),
 		sampleRate: plan.sampleRate,
 	};
-	for (const client of backend._remoteClients?.values() ?? []) {
-		const workers = new Set(client.workers);
-		const bands = plan.bands
-			.map((band) => band.vfos.filter((index) => workers.has(targets[index].worker)))
-			.filter((indices) => indices.length);
-		client.channelization = {
-			bands: bands.length,
-			vfos: bands.reduce((count, indices) => count + indices.length, 0),
-			sampleRate: plan.sampleRate,
-		};
-	}
 	if (plan.bands.length) {
 		ensureChannelWorker(backend, channel, perf);
 		if (channel.pending < sampleRate * 0.1) {
@@ -167,19 +156,11 @@ export function ensureChannelWorker(backend: Backend, channel: ChannelState, per
 }
 
 function collectTargets(backend: Backend) {
-	const targets = backend.dspWorkers!.map((worker, index) => ({
+	return backend.dspWorkers!.map((worker, index) => ({
 		worker,
 		params: backend.vfoParams![index],
 		shared: backend._sharedChannelization,
 	}));
-	for (const client of backend._remoteClients?.values() ?? []) {
-		for (let index = 0; index < client.workers.length; index++) {
-			const worker = client.workers[index];
-			const params = client.params[index];
-			if (worker && params) targets.push({ worker, params, shared: client.sharedChannelization === true });
-		}
-	}
-	return targets;
 }
 
 function needsIq(params: VfoParams): boolean {

@@ -45,7 +45,7 @@ after five minutes; balloons expire after thirty minutes. Up to 32 balloons
 and 300 trail positions per balloon are retained. The list and decoding work
 without internet; OpenStreetMap tiles need internet for uncached areas.
 
-Local and remote receivers route telemetry for the configured VFO, including
+Receivers route telemetry for the configured VFO, including
 muted VFOs. Retuning, stopping and removing a VFO discard its stale messages;
 IQ delivery gaps clear partial frames. Settings and bookmarks retain the decoder
 flag. Sync counts measure candidate headers across symbol phases; they are not

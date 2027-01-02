@@ -68,7 +68,6 @@ it('polls raw levels, clears stale readings and stops polling on unmount', async
 		running: true,
 		radio: { sampleRate: 5e6 },
 		autoGain: { enabled: false },
-		remoteMode: 'none',
 		deviceCapabilities: { deviceType: 'hackrf' },
 		gains: {},
 		backend: { getRxLevel },

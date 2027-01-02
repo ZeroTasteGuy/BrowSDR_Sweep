@@ -71,8 +71,6 @@ export async function startRxStream(
 	if (_streamStarting) return;
 	_streamStarting = true;
 	const generation = (backend._streamGeneration = (backend._streamGeneration ?? 0) + 1);
-	backend._remoteClientAudioCb = audioCallback; // Save reference for when chunk arrives
-	backend._remoteClientWhisperCb = whisperCallback; // Save for remote client transcription
 	try {
 		const { device } = backend;
 		if (!device) throw new Error('No device connected');
@@ -126,7 +124,6 @@ export async function startRxStream(
 
 		// ── Audio Batching Buffer ─────────────────────────────────────
 		// Batch local PCM over at least 5ms to feed adaptive playback promptly.
-		// Remote PCM uses larger batches to limit transport message overhead.
 		const { pushWhisper, pushAudio } = createAudioBatchers(backend, whisperCallback, perf, audioCallback);
 
 		// ── Audio Processing — helper processes a single VFO ──────────
@@ -171,11 +168,6 @@ export async function startRxStream(
 			// Broadcast to DSP workers
 			dispatchIqChunk(backend, sampleRate, tunedOpts.centerFreq, channel, perf, signed, chunkCounter);
 		});
-
-		// Reinitialize all remote client DSP workers with the new sample rate
-		// and shared IQ buffers. Without this, remote workers hold stale references
-		// from the previous startRxStream and produce garbled audio.
-		backend._reinitRemoteClientWorkers();
 	} catch (e) {
 		console.error('DEBUG CRASH IN STARTRXSTREAM:', e);
 		throw e;
@@ -266,9 +258,6 @@ function processSpectrumChunk(
 					shiftSpectrum(spectrumOutput, specCopy, offset.bins);
 					useFlip = !useFlip;
 
-					// Slice for remote BEFORE Comlink.transfer — transfer detaches specCopy.buffer,
-					// making any subsequent .slice() throw "detached ArrayBuffer".
-					if (backend._remoteHostFftCb) backend._remoteHostFftCb(specCopy.slice());
 					if (spectrumCallback) spectrumCallback(Comlink.transfer(specCopy, [specCopy.buffer]));
 				}
 			}

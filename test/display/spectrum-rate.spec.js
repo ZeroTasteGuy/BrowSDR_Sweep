@@ -26,13 +26,13 @@ describe('spectrum update rate', () => {
 });
 
 describe('time-based spectrum display', () => {
-	it.each([20, 30, 60])('locally caps sixty incoming remote frames to %i FPS', (fps) => {
+	it.each([20, 30, 60])('locally caps sixty incoming frames to %i FPS', (fps) => {
 		const limiter = new SpectrumFrameLimiter();
 		let drawn = 0;
 		for (let frame = 0; frame < 600; frame++) if (limiter.shouldDraw((frame * 1000) / 60, fps)) drawn++;
 		expect(drawn).toBe(fps * 10);
 	});
-	it('does not invent frames when the remote host sends fewer than the selected target', () => {
+	it('does not invent frames when fewer arrive than the selected target', () => {
 		const limiter = new SpectrumFrameLimiter();
 		for (let frame = 0; frame < 200; frame++) expect(limiter.shouldDraw(frame * 50, 60)).toBe(true);
 	});

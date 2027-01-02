@@ -37,7 +37,7 @@ describe('USB-only receive pipeline', () => {
 			startRx: vi.fn(),
 			getRxStreamStats: () => source,
 		};
-		const backend = { device, setWhisperEnabled: vi.fn(), _reinitRemoteClientWorkers: vi.fn() };
+		const backend = { device, setWhisperEnabled: vi.fn() };
 		const spectrum = vi.fn();
 		const audio = vi.fn();
 		await startRxStream(
@@ -52,7 +52,6 @@ describe('USB-only receive pipeline', () => {
 		expect(device.startRx).toHaveBeenCalledOnce();
 		expect(worker).not.toHaveBeenCalled();
 		expect(backend.dspWorkers).toEqual([]);
-		expect(backend._reinitRemoteClientWorkers).not.toHaveBeenCalled();
 		Object.assign(source, { usbTransferCount: 235, usbReceivedSamples: 235 * 130560, sourceGapCount: 2, sourceMissingSamples: 1360 });
 		now = 500;
 		vi.advanceTimersByTime(500);

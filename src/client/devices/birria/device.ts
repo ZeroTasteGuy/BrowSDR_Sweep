@@ -1,6 +1,7 @@
 import { servedLocally } from '@/platform/service-worker';
 import type { SdrDevice, SdrDeviceInfo, GainControl, RxLevel } from '@/radio/types';
-import type { BridgeMessage } from './types';
+import type { BridgeMessage, SharedView, ShareStatus } from './types';
+import { isViewer, SharedLines } from './viewer';
 
 /** Where the BirriaSDR bridge listens by default. */
 export const BIRRIA_BRIDGE_URL = 'ws://127.0.0.1:8075';
@@ -11,14 +12,20 @@ const FIRST_DATA_MS = 5000;
 
 /**
  * The bridge to connect to, for the page to pass on, because the worker doesn't see the page's address: `?bridge=ws://host:port` if given; the page's own server when the
- * bridge serves this page (plain http on this computer); otherwise the default port.
+ * bridge serves this page (plain http on this computer, or shared on the local network); otherwise the default port.
  */
 export function birriaBridgeUrl(): string {
 	const param = new URLSearchParams(location.search).get('bridge');
 	if (param) return param;
-	if (servedLocally()) return `ws://${location.host}`;
+	if (servedLocally() || isViewer()) return `ws://${location.host}`;
 	return BIRRIA_BRIDGE_URL;
 }
+
+const GAIN_CONTROLS: GainControl[] = [
+	{ name: 'LNA', min: 0, max: 3, step: 1, default: 1, type: 'slider' },
+	{ name: 'Filter', min: 0, max: 8, step: 1, default: 4, type: 'slider' },
+	{ name: 'Digital', min: 0, max: 12, step: 1, default: 0, type: 'slider' },
+];
 
 function receiverLevel(msg: BridgeMessage, now: number): RxLevel {
 	const { peakDbfs = NaN, rmsDbfs = NaN, clippedFraction = NaN, samples = 0, ms = 0 } = msg;
@@ -35,15 +42,18 @@ export class BirriaBridgeDevice implements SdrDevice {
 	readonly deviceType = 'birria';
 	readonly sampleRates = [40000000];
 	readonly sampleFormat = 'int16' as const;
-	readonly gainControls: GainControl[] = [
-		{ name: 'LNA', min: 0, max: 3, step: 1, default: 1, type: 'slider' },
-		{ name: 'Filter', min: 0, max: 8, step: 1, default: 4, type: 'slider' },
-		{ name: 'Digital', min: 0, max: 12, step: 1, default: 0, type: 'slider' },
-	];
+	readonly gainControls: GainControl[];
 
 	onSweepRate: ((sweepsPerSecond: number) => void) | null = null;
 	onNotice: ((message: string, lost: boolean) => void) | null = null;
 	onReceiving: ((receiving: boolean) => void) | null = null;
+	/** Sharing on the local network changed. A bridge that can't share never calls it. */
+	onShare: ((status: ShareStatus) => void) | null = null;
+	/** Only for viewers: what the computer with the stick shows now, or null while it receives nothing. */
+	onView: ((view: SharedView | null) => void) | null = null;
+	share: ShareStatus | null = null;
+	/** Undefined until the bridge has told. */
+	view: SharedView | null | undefined;
 
 	private ws: WebSocket | null = null;
 	private level: RxLevel | null = null;
@@ -53,7 +63,15 @@ export class BirriaBridgeDevice implements SdrDevice {
 	private lastData = 0;
 	private stallTimer: ReturnType<typeof setInterval> | undefined;
 
-	constructor(private readonly url = BIRRIA_BRIDGE_URL) {}
+	private lines: SharedLines | null = null;
+
+	/** A viewer watches what another computer's stick receives and can't change anything there. */
+	constructor(
+		private readonly url = BIRRIA_BRIDGE_URL,
+		private readonly viewer = false,
+	) {
+		this.gainControls = viewer ? [] : GAIN_CONTROLS;
+	}
 
 	async open(_device?: USBDevice): Promise<void> {
 		const ws = new WebSocket(this.url);
@@ -61,18 +79,28 @@ export class BirriaBridgeDevice implements SdrDevice {
 		await new Promise<void>((resolve, reject) => {
 			ws.onopen = () => resolve();
 			ws.onerror = () =>
-				reject(new Error('BirriaSweep is not running, so the Wi-Fi stick is out of reach. Start it on this computer, then try again.'));
+				reject(
+					new Error(
+						this.viewer
+							? 'The computer with the stick is not sharing right now.'
+							: 'BirriaSweep is not running, so the Wi-Fi stick is out of reach. Start it on this computer, then try again.',
+					),
+				);
 		});
 		ws.onmessage = (event) => {
 			if (typeof event.data === 'string') {
 				const msg = JSON.parse(event.data) as BridgeMessage;
 				if (msg.type === 'error') this.onNotice?.(`Wi-Fi stick: ${msg.message ?? 'unknown error'}`, false);
+				else if (msg.type === 'share') this.setShareStatus(msg);
+				else if (msg.type === 'view') this.setView(msg);
 				else if (msg.type === 'level') this.level = receiverLevel(msg, Date.now());
 				else if (msg.type === 'rate' && Number.isFinite(msg.sweepsPerSecond)) this.onSweepRate?.(Number(msg.sweepsPerSecond));
 			} else if (this.onData) {
+				const data = this.viewer ? this.lines?.expand(event.data as ArrayBuffer) : new Int8Array(event.data);
+				if (!data) return;
 				this.lastData = Date.now();
 				this.setReceiving(true);
-				this.onData(new Int8Array(event.data));
+				this.onData(data);
 			}
 		};
 		ws.onclose = () => {
@@ -80,11 +108,29 @@ export class BirriaBridgeDevice implements SdrDevice {
 			if (this.ws !== ws) return;
 			this.ws = null;
 			this.onNotice?.(
-				'Lost the connection to BirriaSweep. Check that it is still running and that no other tab uses the stick, then connect again.',
+				this.viewer
+					? 'The computer with the stick stopped sharing.'
+					: 'Lost the connection to BirriaSweep. Check that it is still running and that no other tab uses the stick, then connect again.',
 				true,
 			);
 		};
 		this.ws = ws;
+	}
+
+	private setShareStatus({ on = false, urls = [], problem = '', viewers = 0 }: BridgeMessage) {
+		this.share = { on, urls, problem, viewers };
+		this.onShare?.(this.share);
+	}
+
+	private setView({ id, startMHz = 0, stopMHz = 0, binWidthHz = 1, group = 1 }: BridgeMessage) {
+		this.view = typeof id === 'number' ? { id, startMHz, stopMHz, binWidthHz, group } : null;
+		this.lines = this.view && new SharedLines(this.view);
+		this.onView?.(this.view);
+	}
+
+	/** Open the page to everyone on the local network, or keep it on this computer. */
+	setSharing(on: boolean): Promise<void> {
+		return this.send({ cmd: 'share', on });
 	}
 
 	/** Notice when the data stops while the bridge stays connected, for example when it lost the stick, and when it comes back. */
@@ -111,6 +157,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 
 	private send(msg: Record<string, unknown>): Promise<void> {
 		if (!this.ws) return Promise.reject(new Error('BirriaSweep disconnected'));
+		if (this.viewer) return Promise.resolve();
 		this.ws.send(JSON.stringify(msg));
 		return Promise.resolve();
 	}
@@ -124,7 +171,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	}
 
 	getInfo(): Promise<SdrDeviceInfo> {
-		return Promise.resolve({ name: 'Wi-Fi stick (MT7921AU)', protocol: this.url });
+		return Promise.resolve({ name: this.viewer ? 'Shared view' : 'Wi-Fi stick (MT7921AU)', protocol: this.url });
 	}
 
 	/** Fixed at 40 MS/s. */

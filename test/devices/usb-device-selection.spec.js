@@ -166,10 +166,10 @@ describe('receiver settings and VFO bandwidth', () => {
 		settingsMethods.loadSetting.call(restored);
 		expect(restored.gains).toEqual({ 'USB Format': 1, LNA: 14 });
 	});
-	it('restores the latest first-receiver VFO edits on refresh without copying additional or remote receivers', () => {
+	it('restores the latest first-receiver VFO edits on refresh without copying additional receivers', () => {
 		const storage = new Map();
 		vi.stubGlobal('localStorage', { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) });
-		const workspace = { mode: 'none', receivers: [{ id: 'local-1' }, { id: 'local-2' }] };
+		const workspace = { receivers: [{ id: 'local-1' }, { id: 'local-2' }] };
 		const first = { ...createAppData(), workspace, receiverId: 'local-1', settingsKey: 'SDRSetting:usb:first' };
 		first.vfos.push({ ...first.vfos[0], freq: 435.2, mode: 'usb' });
 		first.vfos[0].freq = 435.1;
@@ -177,13 +177,6 @@ describe('receiver settings and VFO bandwidth', () => {
 		const second = { ...createAppData(), workspace, receiverId: 'local-2', settingsKey: 'SDRSetting:usb:second' };
 		second.vfos[0].freq = 96.1;
 		settingsMethods.saveSetting.call(second);
-		const remote = {
-			...createAppData(),
-			workspace: { mode: 'client', receivers: [{ id: 'remote', remote: true }] },
-			receiverId: 'remote',
-			settingsKey: 'SDRSetting:remote:host',
-		};
-		settingsMethods.saveSetting.call(remote);
 		const refreshed = { ...createAppData(), settingsKey: 'SDRSetting' };
 		settingsMethods.loadSetting.call(refreshed);
 		expect(refreshed.vfos.map((vfo) => vfo.freq)).toEqual([435.1, 435.2]);
@@ -233,7 +226,6 @@ describe('receiver settings and VFO bandwidth', () => {
 			const app = {
 				radio: { centerFreq: center, sampleRate: 3200000 },
 				vfos: [{ freq: center }],
-				remoteMode: 'none',
 				formatFreq: (freq) => freq.toFixed(6),
 				updateBackendVfoParams: vi.fn(),
 				updateAllBackendVfoParams: vi.fn(),

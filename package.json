@@ -42,7 +42,7 @@
 		"@lucide/vue": "^1.54.0",
 		"comlink": "^4.4.2",
 		"leaflet": "^1.9.4",
-		"peerjs": "^1.5.5",
+		"uqr": "^0.1.3",
 		"vue": "^3.5.29"
 	},
 	"devDependencies": {

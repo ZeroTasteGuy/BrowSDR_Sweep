@@ -20,16 +20,12 @@ on each after tuning:
 **Stop scan** stops cycling and disables decoding on the scanning VFO. The radio
 stays on its last channel. Closing the panel keeps scanning/decoding running.
 Stopping reception or disconnecting stops the scanner. Manual retuning, removal
-of its VFO, and automatic gain adjustment also stop cycling. Frequency locks for
-remote clients do not prevent the local receiver owner from tuning or scanning.
+of its VFO, and automatic gain adjustment also stop cycling.
 
 For fixed reception, use **Tune 37/38/39**, then **Decode selected VFO**. Decoding
-works with the speaker muted. Remote clients can enable fixed-channel decoding
-when the host is already tuned appropriately; automatic scanning is controlled
-on the host.
+works with the speaker muted.
 
-Tuning or scanning retunes the **whole receiver**, affecting every VFO and remote
-listener on it. A VFO cannot receive a channel outside the hardware's current
+Tuning or scanning retunes the **whole receiver**, affecting every VFO on it. A VFO cannot receive a channel outside the hardware's current
 capture. The three advertising channels span 78 MHz; a complete simultaneous
 capture needs about 80 MHz of usable bandwidth, beyond the maximum sample rate
 of our current receivers. Portapack Mayhem's BLE Auto mode likewise cycles these

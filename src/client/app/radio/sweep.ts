@@ -148,7 +148,7 @@ export const sweepMethods = {
 	/** Normal mode on the stick doesn't sweep; it delivers waterfall lines. */
 	sweepRateText(this: AppInstance) {
 		if (this.receptionStalled) return 'no data';
-		return `${this.sweep.rate.toFixed(this.sweep.rate < 100 ? 1 : 0)} ${this.sweep.enabled ? 'sweeps/s' : 'lines/s'}`;
+		return `${this.sweep.rate.toFixed(this.sweep.rate < 100 ? 1 : 0)} ${this.sweep.enabled && !this.viewer ? 'sweeps/s' : 'lines/s'}`;
 	},
 	/** Bin width choices for the dropdown, in kHz. */
 	sweepBinWidthOptions() {
@@ -170,7 +170,7 @@ export const sweepMethods = {
 	},
 	/** Sweep runs the HackRF's own firmware sweep, or the BirriaSDR bridge's emulation of it. */
 	sweepAvailable(this: AppInstance) {
-		return this.connected && ['hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '') && this.remoteMode !== 'client';
+		return this.connected && ['hackrf', 'birria'].includes(this.deviceCapabilities?.deviceType ?? '');
 	},
 	/** Sweep only takes effect on a HackRF or the Wi-Fi stick; other devices stream as usual. */
 	sweepMode(this: AppInstance) {
@@ -178,14 +178,13 @@ export const sweepMethods = {
 	},
 	/**
 	 * Normal mode on the Wi-Fi stick uses the sweep path on its one tuning: the bridge then delivers every line instead of a
-	 * few dozen snapshots a second. Sharing, VFOs, a frequency shift and signal discovery need the ordinary stream.
+	 * few dozen snapshots a second. VFOs, a frequency shift and signal discovery need the ordinary stream.
 	 */
 	fastLiveView(this: AppInstance) {
 		return (
 			this.deviceCapabilities?.deviceType === 'birria' &&
 			this.sweepAvailable() &&
 			!this.sweep.enabled &&
-			this.remoteMode === 'none' &&
 			!this.showVfos &&
 			!this.discovery.enabled &&
 			!this.radio.frequencyShift
@@ -217,10 +216,6 @@ export const sweepMethods = {
 	},
 	async startSweep(this: AppInstance) {
 		if (this.running) return;
-		if (this.remoteMode !== 'none') {
-			this.showMsg('Sweep is unavailable while sharing or viewing a remote receiver.');
-			return;
-		}
 		const request = this.fastLiveView() ? liveRequest(this) : sweepRequest(this);
 		if (this.fastLiveView()) this._liveCentreMHz = this.radio.centerFreq;
 		try {
@@ -269,8 +264,7 @@ const MAX_ZOOM = 100;
 /** What keeps the stick from its fast view, and where to change it. */
 function slowReason(app: AppInstance) {
 	if (app.discovery.enabled) return 'Signal Discovery is on (Tools, top right)';
-	if (app.radio.frequencyShift) return 'a frequency shift is set (under Gain and radio)';
-	return 'the receiver is shared';
+	return 'a frequency shift is set (under Gain and radio)';
 }
 
 function sweepRequest(app: AppInstance) {

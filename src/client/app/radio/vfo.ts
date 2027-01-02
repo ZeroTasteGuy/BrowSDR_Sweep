@@ -100,28 +100,15 @@ export const vfoMethods = {
 				rtl433Protocols: vfo.rtl433Protocols,
 			};
 
-			if (this.remoteMode === 'client' && this._webrtc) {
-				// In client mode the local backend has no real DSP (mock hackrf).
-				// Send the VFO params to the host over the cmd channel so the host
-				// can configure the correct indexed remote VFO worker.
-				this._webrtc.sendCommand({ type: 'vfoUpdate', index, params });
-			} else {
-				Promise.resolve(this.backend.setVfoParams(index, params)).catch((error: unknown) => console.error(error));
-			}
+			Promise.resolve(this.backend.setVfoParams(index, params)).catch((error: unknown) => console.error(error));
 		}
 	},
 	async addVfo(this: AppInstance) {
 		const newVfo = makeDefaultVfo(this.radio.centerFreq);
 		this.vfos.push(newVfo);
 		if (this.backend && this.running) {
-			if (this.remoteMode === 'client' && this._webrtc) {
-				// Tell the host to allocate a new remote VFO worker slot.
-				this._webrtc.sendCommand({ type: 'addRemoteVfo' });
-				this.updateBackendVfoParams(this.vfos.length - 1);
-			} else {
-				await this.backend.addVfo();
-				this.updateBackendVfoParams(this.vfos.length - 1);
-			}
+			await this.backend.addVfo();
+			this.updateBackendVfoParams(this.vfos.length - 1);
 		}
 		this.activeVfoIndex = this.vfos.length - 1;
 
@@ -199,19 +186,6 @@ export const vfoMethods = {
 			vfo.freq = newFreq;
 			vfo.displayFreq = this.formatFreq(newFreq);
 			this.updateBackendVfoParams(index);
-			return;
-		}
-
-		// Case 2: Client mode with locked center frequency — clamp and warn
-		if (this.remoteMode === 'client' && this.locks.centerFreq) {
-			const halfBw = this.radio.sampleRate / 2e6;
-			const minBw = this.radio.centerFreq - halfBw;
-			const maxBw = this.radio.centerFreq + halfBw;
-			const clamped = Math.max(minBw, Math.min(maxBw, newFreq));
-			vfo.freq = clamped;
-			vfo.displayFreq = this.formatFreq(clamped);
-			this.updateBackendVfoParams(index);
-			this.showMsg('VFO frequency clamped — center frequency is locked by host');
 			return;
 		}
 
@@ -331,11 +305,7 @@ export const vfoMethods = {
 		this.radiosonde?.sources.splice(index, 1);
 		this.acars?.sources.splice(index, 1);
 		if (this.backend && this.running) {
-			if (this.remoteMode === 'client' && this._webrtc) {
-				this._webrtc.sendCommand({ type: 'removeRemoteVfo', index });
-			} else {
-				await this.backend.removeVfo(index);
-			}
+			await this.backend.removeVfo(index);
 		}
 		if (this.activeVfoIndex >= this.vfos.length) {
 			this.activeVfoIndex = this.vfos.length - 1;

@@ -63,7 +63,6 @@ src/
     display/                  waterfall rendering and frame timing
     platform/                 browser capability and ambient declarations
     radio/                    device contracts and gain/frequency utilities
-    remote/                   WebRTC and receiver transport
     transcription/            model backend, worker, text and progress
     ui/
       controls/               inputs, buttons and their stories
@@ -73,7 +72,7 @@ src/
       indicators/             frequency, chevron and lock indicators
     worker/
       runtime/                backend, WASM lifecycle, shared types
-      streams/                RX pipeline, channel plan, remote delivery
+      streams/                RX pipeline, channel plan
       decoders/               RDS, POCSAG, rtl_433, SSB, mbelib
         adsb/                 Mode S messages, pulse demodulation and aircraft tracking
         ais/                  GMSK/HDLC radio decoding and vessel tracking

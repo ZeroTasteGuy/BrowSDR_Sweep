@@ -149,23 +149,7 @@ describe('ADS-B receiver controls and aircraft map', () => {
 		expect(wrapper.vm.vfoConflictDialog).toMatchObject({ show: true, vfoIndex: 1, requestedFreq: 1090 });
 		expect(wrapper.vm.vfos.map((v) => v.freq)).toEqual([106.2, 107]);
 	});
-	it('respects a remote host center-frequency lock', async () => {
-		wrapper = mount(ReceiverView);
-		vi.spyOn(wrapper.vm, 'isFreqInBandwidth').mockImplementation((freq) =>
-			vfoMethods.isFreqInBandwidth.call(wrapper.vm as unknown as AppInstance, freq),
-		);
-		const showMsg = vi.spyOn(wrapper.vm, 'showMsg');
-		await wrapper.setData({
-			vfos: [makeDefaultVfo(106.2)],
-			radio: { centerFreq: 106.2, sampleRate: 4e6 },
-			remoteMode: 'client',
-			locks: { centerFreq: true },
-		});
-		wrapper.vm.tuneAdsbVfo();
-		expect(wrapper.vm.radio.centerFreq).toBe(106.2);
-		expect(wrapper.vm.vfos[0].freq).toBeCloseTo(108.2);
-		expect(showMsg).toHaveBeenCalledWith(expect.stringContaining('locked by host'));
-	});
+
 	it('enables decoding from the tool while audio is muted and preserves other settings', async () => {
 		wrapper = mount(ReceiverView);
 		const setVfoParams = vi.fn();
@@ -234,20 +218,5 @@ describe('ADS-B receiver controls and aircraft map', () => {
 		expect(app.vfos).toHaveLength(1);
 		expect(app.vfos[0]).toMatchObject({ freq: 1090, enabled: false, adsb: false, ais: false });
 		expect(app.activeVfoIndex).toBe(0);
-	});
-	it('serializes the decoder flag for remote VFO updates', () => {
-		const sendCommand = vi.fn();
-		const app = {
-			backend: {},
-			running: true,
-			vfos: [{ ...makeDefaultVfo(1090), adsb: true }],
-			remoteMode: 'client',
-			_webrtc: { sendCommand },
-			isFreqInBandwidth: () => true,
-		} as unknown as AppInstance;
-		vfoMethods.updateBackendVfoParams.call(app, 0);
-		expect(sendCommand).toHaveBeenCalledWith(
-			expect.objectContaining({ type: 'vfoUpdate', params: expect.objectContaining({ adsb: true, freq: 1090 }) }),
-		);
 	});
 });

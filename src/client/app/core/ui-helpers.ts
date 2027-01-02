@@ -3,22 +3,6 @@ import { VFO_COLORS } from './constants';
 import { focusSpectrumFrequency } from '@/app/display/zoom';
 
 export const uiHelperMethods = {
-	copyRemoteLink(this: AppInstance) {
-		navigator.clipboard
-			.writeText(this.remoteLink)
-			.then(() => {
-				this.copyLinkSuccess = true;
-				this.copyLinkTooltip = 'Copied!';
-				setTimeout(() => {
-					this.copyLinkSuccess = false;
-					this.copyLinkTooltip = 'Copy link';
-				}, 2000);
-			})
-			.catch((error: unknown) => {
-				console.error('Unable to copy remote link', error);
-				this.showMsg('Unable to copy the link. Copy it from the address field instead.');
-			});
-	},
 	togglePanel(this: AppInstance, key: string) {
 		this.collapsedPanels[key] = !this.collapsedPanels[key];
 	},
@@ -120,10 +104,6 @@ export const uiHelperMethods = {
 	},
 	closeSidebar(this: AppInstance) {
 		this.sidebarOpen = false;
-	},
-	unlockAndConnect(this: AppInstance) {
-		this.audioUnlockPendingId = null;
-		this._initAudioCtx();
 	},
 	_initAudioCtx(this: AppInstance) {
 		if (this.deviceCapabilities?.deviceType === 'limesdr' && this.gains['Receive Mode'] === 1) return;
