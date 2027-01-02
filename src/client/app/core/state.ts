@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '@/display/palettes';
 import type { BleDevice, BleStatus } from '@/worker/decoders/ble/types';
 import type { AisStatus, Vessel } from '@/worker/decoders/ais/types';
 import type { RadiosondeStatus, Radiosonde } from '@/worker/decoders/radiosonde/types';
@@ -60,6 +61,7 @@ export function createAppData() {
 			sharedChannelization: true,
 			/** 0 shows each waterfall line as measured; up to 0.95 averages it with the lines before. */
 			waterfallSmoothing: 0.4,
+			waterfallPalette: DEFAULT_PALETTE.id,
 			smoothingAxes: 'frequency' as SmoothingAxes,
 			/** Share of the plot height the spectrum takes, in percent. */
 			spectrumSplit: 45,

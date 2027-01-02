@@ -15,6 +15,7 @@ import type { Backend } from '@/worker/runtime/backend';
 import type { createAppData } from './state';
 import type { AutoLevels } from '@/display/auto-levels';
 import type { Waterfall, WaterfallGL } from '@/display/utils';
+import type { WaterfallPalette } from '@/display/types';
 import type { HighResolutionWaterfall } from '@/display/waterfall-gl';
 import type { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import type { WebRTCHandler } from '@/remote/webrtc';
@@ -163,6 +164,7 @@ export interface ReceiverMethods {
 	sweepRateText(): string;
 	sweepRangeNote(): string;
 	peakFadeOptions(): Array<{ value: number; label: string }>;
+	waterfallPalettes(): WaterfallPalette[];
 	sweepPresets(): SweepPreset[];
 	sweepPresetGroups(): Array<{ label: string; presets: SweepPreset[] }>;
 	fpvBands(): FpvBand[];

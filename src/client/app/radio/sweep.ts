@@ -5,9 +5,13 @@ import { birriaCanTune, birriaLiveRange, birriaRangeNote, planDeviceSweep } from
 import { errorMessage } from '@/platform/errors';
 import type { SweepPreset } from '@/display/types';
 import { resetSweepTraces } from '@/app/display/sweep-overlay';
+import { WATERFALL_PALETTES } from '@/display/palettes';
 import { CHANNEL_SPAN_MHZ, channelLabel, channelPresets, FPV_BANDS, PEAK_FADE_OPTIONS, STICK_PRESETS, SWEEP_PRESETS } from '@/display/fpv';
 
 export const sweepMethods = {
+	waterfallPalettes() {
+		return WATERFALL_PALETTES;
+	},
 	peakFadeOptions() {
 		return PEAK_FADE_OPTIONS;
 	},

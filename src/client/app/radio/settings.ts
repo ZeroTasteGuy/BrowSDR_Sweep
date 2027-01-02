@@ -3,6 +3,7 @@ import { makeDefaultVfo, quietVfos } from '@/app/core/constants';
 import { normalizeSpectrumFps } from '@/display/spectrum-rate';
 import { DEFAULT_FFT_SIZE, normalizedSpectrumRange, SPECTRUM_RANGE_VERSION } from '@/display/spectrum-range';
 import { isRecord, restoreFields, primitiveMap } from '@/platform/data';
+import { waterfallPalette } from '@/display/palettes';
 import { validContrastRange } from '@/display/contrast';
 import { normalizedSweepRange } from './sweep';
 import { FPV_BANDS, PEAK_FADE_OPTIONS } from '@/display/fpv';
@@ -105,6 +106,7 @@ function restoreDisplaySettings(this: AppInstance, setting: Record<string, unkno
 	}
 	this.display.spectrumFps = normalizeSpectrumFps(this.display.spectrumFps);
 	if (!['time', 'both', 'frequency'].includes(this.display.smoothingAxes)) this.display.smoothingAxes = 'time';
+	this.display.waterfallPalette = waterfallPalette(this.display.waterfallPalette).id;
 	Object.assign(this.display, validContrastRange(this.display.minDB, this.display.maxDB));
 }
 

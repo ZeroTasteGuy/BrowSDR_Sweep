@@ -22,7 +22,7 @@ import { createAppData } from './core/state';
 import { computedProperties } from './core/computed';
 import { uiHelperMethods, watchVfoSelection } from './core/ui-helpers';
 import { connectionMethods } from './radio/connection';
-import { applyWaterfallSmoothing, canvasMethods, mountCanvas } from './display/canvas';
+import { applyWaterfallPalette, applyWaterfallSmoothing, canvasMethods, mountCanvas } from './display/canvas';
 import { audioMethods } from './audio/audio';
 import { vfoMethods } from './radio/vfo';
 import { settingsMethods } from './radio/settings';
@@ -253,6 +253,14 @@ function watchReceiverSettings(this: AppInstance) {
 		() => {
 			this.saveSetting();
 			applyWaterfallSmoothing(this);
+		},
+	);
+
+	this.$watch(
+		() => this.display.waterfallPalette,
+		() => {
+			this.saveSetting();
+			applyWaterfallPalette(this);
 		},
 	);
 

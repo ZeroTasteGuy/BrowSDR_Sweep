@@ -41,3 +41,12 @@ export interface WaterfallProgram {
 	program: WebGLProgram;
 	uniforms: Map<string, WebGLUniformLocation | null>;
 }
+
+export type Colour = [number, number, number];
+
+export interface WaterfallPalette {
+	id: string;
+	label: string;
+	/** Evenly spaced colours, from the noise floor to the strongest signal. */
+	colours: Colour[];
+}

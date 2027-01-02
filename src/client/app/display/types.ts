@@ -9,6 +9,8 @@ export interface DisplayState {
 	spectrumFps: number;
 	sharedChannelization: boolean;
 	waterfallSmoothing: number;
+	/** Id of one of WATERFALL_PALETTES. */
+	waterfallPalette: string;
 	smoothingAxes: SmoothingAxes;
 	spectrumSplit: number;
 	minDB: number;

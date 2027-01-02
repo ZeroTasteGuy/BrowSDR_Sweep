@@ -1,6 +1,7 @@
 import { convertDecibelToRGB } from './utils';
+import { DEFAULT_PALETTE } from './palettes';
 import { DEFAULT_SPECTRUM_RANGE } from './spectrum-range';
-import type { WaterfallProgram } from './types';
+import type { WaterfallPalette, WaterfallProgram } from './types';
 import { createWaterfallLayout, encodeWaterfallLine } from './waterfall-history';
 import { waterfallColumnShader, waterfallFragmentShader, waterfallVertexShader } from './waterfall-shaders';
 
@@ -78,12 +79,7 @@ export class HighResolutionWaterfall {
 			throw new Error('Unable to allocate full-resolution waterfall history');
 		}
 		this.palette = createTexture(gl, gl.TEXTURE1);
-		const colours = new Uint8Array(256 * 4);
-		for (let i = 0; i < 256; i++) {
-			const { r, g, b } = convertDecibelToRGB(i / 255, 0, 1);
-			colours.set([r, g, b, 255], i * 4);
-		}
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, colours);
+		this.setPalette(DEFAULT_PALETTE.colours);
 		this.columns = createTexture(gl, gl.TEXTURE2);
 		this.framebuffer = gl.createFramebuffer()!;
 		this.vertices = gl.createBuffer()!;
@@ -100,6 +96,19 @@ export class HighResolutionWaterfall {
 		gl.uniform1i(this.location(this.program, 'columns'), 2);
 		this.set(this.program, { slots: this.historySize + 1, rows: this.historySize });
 		this.render();
+	}
+
+	/** Recolours the whole history on the next render. */
+	setPalette(colours: WaterfallPalette['colours']) {
+		const { gl } = this;
+		const texels = new Uint8Array(256 * 4);
+		for (let i = 0; i < 256; i++) {
+			const { r, g, b } = convertDecibelToRGB(i / 255, 0, 1, colours);
+			texels.set([r, g, b, 255], i * 4);
+		}
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, this.palette);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
 	}
 
 	setRange(minDB: number, maxDB: number) {

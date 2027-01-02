@@ -2,6 +2,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { VFO_COLORS } from '@/app/core/constants';
 import { WaterfallGL } from '@/display/utils';
 import { HighResolutionWaterfall } from '@/display/waterfall-gl';
+import { waterfallPalette } from '@/display/palettes';
 import { SpectrumFrameLimiter, WaterfallClock } from '@/display/spectrum-rate';
 import { keepPeaks, sweepRowFactor } from '@/display/sweep-rows';
 import { sidebandOffsetHz } from '@/worker/decoders/ssb';
@@ -37,6 +38,7 @@ export const canvasMethods = {
 		}
 
 		this._waterfallEngine.setRange(this.display.minDB, this.display.maxDB);
+		applyWaterfallPalette(this);
 		applyWaterfallSmoothing(this);
 		this._lastSpectrumData = undefined;
 		this._autoLevels = undefined;
@@ -346,6 +348,14 @@ function sweepsOutpaceClock(app: AppInstance, count: number, now: number) {
 		app._sweepRowsPerSecond = previous + (measured - previous) * Math.min(1, elapsed / 500);
 	}
 	return (app._sweepRowsPerSecond ?? 0) > 22;
+}
+
+/** Hand the chosen colours to the renderer. The high-resolution one recolours what is already on screen. */
+export function applyWaterfallPalette(app: AppInstance) {
+	const engine = app._waterfallEngine;
+	if (!engine) return;
+	engine.setPalette(waterfallPalette(app.display.waterfallPalette).colours);
+	if (engine instanceof HighResolutionWaterfall) engine.render();
 }
 
 /** Hand the smoothing setting to a renderer that applies it to its whole history, and redraw. */

@@ -132,6 +132,11 @@
 							<option v-for="band in fpvBands()" :key="band.id" :value="band.id">{{ band.name }}</option>
 						</UiSelect>
 					</UiFormRow>
+					<UiFormRow label="Colours">
+						<UiSelect v-model="display.waterfallPalette" title="Waterfall colours. Changes the whole picture at once, also while stopped.">
+							<option v-for="palette in waterfallPalettes()" :key="palette.id" :value="palette.id">{{ palette.label }}</option>
+						</UiSelect>
+					</UiFormRow>
 					<template v-if="sweep.enabled">
 						<UiFormRow label="Start">
 							<UiInputGroup unit="MHz"><UiInput type="number" v-model.lazy.number="sweep.startMHz" step="1" min="0" title="Sweep start (whole MHz). Applies when you press Enter or leave the field."></UiInput></UiInputGroup>

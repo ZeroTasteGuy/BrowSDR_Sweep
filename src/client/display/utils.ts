@@ -1,4 +1,5 @@
-import type { RGB } from './types';
+import type { RGB, WaterfallPalette } from './types';
+import { DEFAULT_PALETTE } from './palettes';
 import { DEFAULT_SPECTRUM_RANGE } from './spectrum-range';
 /*
 Copyright (c) 2026, jLynx <https://github.com/jLynx>
@@ -21,55 +22,17 @@ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABI
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-/**
- * Dark blue through violet and red to yellow. Every step is brighter than the one below it, and the changing hue keeps
- * the moving pattern of a weak analog video signal visible, which a plain red ramp does not.
- */
-const DEFAULT_COLOR_MAP: Array<[number, number, number]> = [
-	[0x05, 0x06, 0x0f],
-	[0x08, 0x09, 0x1d],
-	[0x0b, 0x0d, 0x2c],
-	[0x10, 0x12, 0x40],
-	[0x1b, 0x19, 0x60],
-	[0x26, 0x20, 0x80],
-	[0x31, 0x27, 0xa0],
-	[0x47, 0x2a, 0xae],
-	[0x5c, 0x2c, 0xb5],
-	[0x72, 0x2d, 0xbb],
-	[0x87, 0x2f, 0xc2],
-	[0x9a, 0x30, 0xba],
-	[0xae, 0x31, 0xaa],
-	[0xc0, 0x33, 0x9c],
-	[0xd1, 0x34, 0x8e],
-	[0xde, 0x38, 0x7e],
-	[0xe4, 0x40, 0x6a],
-	[0xe9, 0x48, 0x59],
-	[0xef, 0x4f, 0x47],
-	[0xf3, 0x5a, 0x3a],
-	[0xf5, 0x6a, 0x36],
-	[0xf7, 0x79, 0x32],
-	[0xf9, 0x88, 0x2e],
-	[0xfb, 0x97, 0x2a],
-	[0xfc, 0xa6, 0x33],
-	[0xfd, 0xb7, 0x3c],
-	[0xfe, 0xc6, 0x45],
-	[0xff, 0xd5, 0x4d],
-	[0xff, 0xe0, 0x6d],
-	[0xff, 0xeb, 0x9c],
-	[0xff, 0xf4, 0xc6],
-	[0xff, 0xfd, 0xf0],
-];
-
 export function convertDecibelToRGB(
 	dB: number,
 	minDB: number = DEFAULT_SPECTRUM_RANGE.minDB,
 	maxDB: number = DEFAULT_SPECTRUM_RANGE.maxDB,
+	colours: WaterfallPalette['colours'] = DEFAULT_PALETTE.colours,
 ): RGB {
 	// Map dB into a 0.0 to 1.0 range
 	let p = (dB - minDB) / (maxDB - minDB);
 	p = Math.max(0.0, Math.min(1.0, p));
 
-	const colorCount = DEFAULT_COLOR_MAP.length;
+	const colorCount = colours.length;
 	let lowerId = Math.floor(p * colorCount);
 	let upperId = Math.ceil(p * colorCount);
 	lowerId = Math.max(0, Math.min(colorCount - 1, lowerId));
@@ -79,8 +42,8 @@ export function convertDecibelToRGB(
 	const weightBase = 1.0 - ratio;
 	const weightNext = ratio;
 
-	const c1 = DEFAULT_COLOR_MAP[lowerId];
-	const c2 = DEFAULT_COLOR_MAP[upperId];
+	const c1 = colours[lowerId];
+	const c2 = colours[upperId];
 
 	const r = Math.round(c1[0] * weightBase + c2[0] * weightNext);
 	const g = Math.round(c1[1] * weightBase + c2[1] * weightNext);
@@ -128,6 +91,7 @@ export class WaterfallGL {
 	uZoomScaleLocation!: WebGLUniformLocation | null;
 	_current!: number;
 	private scrollFraction = 0;
+	private colours = DEFAULT_PALETTE.colours;
 
 	constructor(canvas: HTMLCanvasElement, bandSize: number, historySize: number) {
 		this.bandSize = bandSize;
@@ -144,6 +108,11 @@ export class WaterfallGL {
 		this.textures?.forEach((texture) => this.gl.deleteTexture(texture));
 		this.gl.deleteBuffer(this.vertices1);
 		this.gl.deleteProgram(this.shaderProgram);
+	}
+
+	/** New rows use these colours; rows already drawn keep theirs. */
+	setPalette(colours: WaterfallPalette['colours']): void {
+		this.colours = colours;
 	}
 
 	setRange(minDB: number, maxDB: number): void {
@@ -276,7 +245,7 @@ export class WaterfallGL {
 
 		for (let i = 0, len = this.bandSize; i < len; i++) {
 			const n = i * 4;
-			const rgb = convertDecibelToRGB(array[i], this.minDB, this.maxDB);
+			const rgb = convertDecibelToRGB(array[i], this.minDB, this.maxDB, this.colours);
 
 			data[n + 0] = rgb.r;
 			data[n + 1] = rgb.g;
@@ -321,6 +290,7 @@ export class Waterfall {
 	zoomOffset: number;
 	zoomScale: number;
 	private scrollFraction = 0;
+	private colours = DEFAULT_PALETTE.colours;
 	private preview: HTMLCanvasElement;
 
 	constructor(canvas: HTMLCanvasElement, bandSize: number, historySize: number) {
@@ -376,6 +346,11 @@ export class Waterfall {
 		}
 	}
 
+	/** New rows use these colours; rows already drawn keep theirs. */
+	setPalette(colours: WaterfallPalette['colours']): void {
+		this.colours = colours;
+	}
+
 	setRange(minDB: number, maxDB: number): void {
 		this.minDB = minDB;
 		this.maxDB = maxDB;
@@ -393,7 +368,7 @@ export class Waterfall {
 
 		for (let i = 0, len = offscreen.width; i < len; i++) {
 			const n = i * 4;
-			const rgb = convertDecibelToRGB(array[i], this.minDB, this.maxDB);
+			const rgb = convertDecibelToRGB(array[i], this.minDB, this.maxDB, this.colours);
 
 			data[n + 0] = rgb.r;
 			data[n + 1] = rgb.g;
