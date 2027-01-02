@@ -55,8 +55,9 @@ export const stickMethods = {
 		this.stick = null;
 		await this.backend.setStickCallback(
 			Comlink.proxy((status: StickStatus) => {
-				// Right after a change there is no measurement yet.
-				this.stick = { ...status, receivedMbps: status.receivedMbps ?? this.stick?.receivedMbps ?? null };
+				this.stick = status;
+				// Something just changed: the last sweep rate belongs to the time before.
+				if (status.receivedMbps === null) this.sweep.rate = 0;
 			}),
 		);
 		if (this.stickRate) await this.backend.setStickRate(this.stickRate);
@@ -67,6 +68,7 @@ export const stickMethods = {
 		this.stickRate = rate;
 		this.saveSetting();
 		this.stick = { ...this.stick, rate, restarts: 0, receivedMbps: null };
+		this.sweep.rate = 0;
 		this.showMsg(`Switching the stick to ${rate / 1e6} MSPS`);
 		await this.backend.setStickRate(rate);
 		// After too many dropouts the bridge has given up until it is asked again.

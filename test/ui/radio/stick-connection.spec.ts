@@ -29,7 +29,7 @@ it('shows the connection and changes the speed', async () => {
 	wrapper.unmount();
 });
 
-it('asks for the saved speed when connecting, and keeps the last measurement over a change', async () => {
+it('asks for the saved speed when connecting, and drops the old numbers after a change', async () => {
 	const wrapper = mount(ReceiverView);
 	const setStickRate = vi.fn(() => Promise.resolve());
 	let report = (_status: StickStatus) => {};
@@ -45,8 +45,12 @@ it('asks for the saved speed when connecting, and keeps the last measurement ove
 	await wrapper.vm.watchStick();
 	expect(setStickRate).toHaveBeenCalledWith(80e6);
 	report(status);
+	wrapper.vm.sweep.rate = 65;
+	report(status);
+	expect(wrapper.vm.sweep.rate).toBe(65);
 	report({ ...status, restarts: 1, receivedMbps: null });
-	expect(wrapper.vm.stick).toMatchObject({ restarts: 1, receivedMbps: 1280 });
+	expect(wrapper.vm.stick).toMatchObject({ restarts: 1, receivedMbps: null });
+	expect(wrapper.vm.sweepRateText()).toBe('– lines/s');
 	wrapper.unmount();
 });
 
