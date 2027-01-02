@@ -1,6 +1,7 @@
 import { computed, defineComponent, inject } from 'vue';
 import type { AppInstance } from '@/app/core/receiver.types';
 import type { Pill } from '@/app/core/types';
+import { usbPill } from '@/app/radio/stick-connection';
 
 function sharePills(receiver: AppInstance): Pill[] {
 	if (receiver.viewer) return [{ id: 'share', text: 'watching', tone: 'warn', title: 'You see what the computer with the stick receives' }];
@@ -39,6 +40,7 @@ export default defineComponent({
 							: { id: 'state', text: 'stopped', tone: '', title: 'Press play to start reception' },
 				);
 			}
+			list.push(...usbPill(r));
 			if (r.sweep.active && r.running && !r.receptionStalled)
 				list.push({
 					id: 'sweep',

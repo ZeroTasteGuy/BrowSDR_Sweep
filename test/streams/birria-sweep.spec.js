@@ -106,6 +106,14 @@ describe('BirriaSDR bridge messages', () => {
 		expect(device.onNotice).toHaveBeenLastCalledWith(expect.stringContaining('Lost the connection'), true);
 	});
 
+	it("passes on the stick's speed and USB connection", async () => {
+		const { device, socket } = await connected();
+		device.onStick = vi.fn();
+		socket.onmessage({ data: '{"type":"stick","rate":80000000,"rates":[40000000,80000000],"usbMbps":5000,"hub":false,"restarts":1}' });
+		const status = { rate: 80e6, rates: [40e6, 80e6], usbMbps: 5000, hub: false, receivedMbps: null, restarts: 1 };
+		expect(device.onStick).toHaveBeenCalledWith(status);
+	});
+
 	it('notices when the data stops and when it comes back', async () => {
 		vi.useFakeTimers();
 		try {

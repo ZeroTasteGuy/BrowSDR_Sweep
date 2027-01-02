@@ -14,7 +14,7 @@ import type { SharedView, ShareStatus } from '@/devices/birria/types';
 import { isViewer } from '@/devices/birria/viewer';
 import type { Remote } from 'comlink';
 import type { Backend } from '@/worker/runtime/backend';
-import type { DeviceCapabilities, RxLevel, AutoGainMode, SdrDeviceInfo } from '@/radio/types';
+import type { DeviceCapabilities, RxLevel, AutoGainMode, SdrDeviceInfo, StickStatus } from '@/radio/types';
 import type { Bookmark } from '@/app/workspace/types';
 import type { Vfo } from './types';
 import { makeDefaultVfo, BOOKMARK_CATEGORIES, SHOW_VFOS } from './constants';
@@ -42,7 +42,7 @@ export function createAppData() {
 		share: null as ShareStatus | null,
 		/** Only for viewers: what the computer with the stick shows, or null while it receives nothing. */
 		sharedView: null as SharedView | null,
-		...createMessageState(),
+		...createDeviceState(),
 		radio: {
 			centerFreq: 100.0,
 			frequencyShift: 0.0,
@@ -110,7 +110,7 @@ export function createAppData() {
 		},
 		sidebarOpen: false,
 		showAbout: false,
-		collapsedPanels: { bookmarks: true, sweepDetails: true } as Record<string, boolean>,
+		collapsedPanels: { bookmarks: true, sweepDetails: true, stick: false } as Record<string, boolean>,
 		vfoConflictDialog: {
 			show: false,
 			vfoIndex: -1,
@@ -122,13 +122,17 @@ export function createAppData() {
 	};
 }
 
-function createMessageState() {
+function createDeviceState() {
 	return {
 		snackbar: { show: false, message: '' },
 		/** Why the last connection failed or ended; the start screen shows it until the next attempt. */
 		connectProblem: '',
 		/** The device's last message, shown over the picture while it delivers nothing. */
 		deviceMessage: '',
+		/** The Wi-Fi stick's rate and USB connection, once its bridge has reported them. */
+		stick: null as StickStatus | null,
+		/** The stick's rate picked here, in samples per second; 0 leaves it as the bridge started it. */
+		stickRate: 0,
 	};
 }
 

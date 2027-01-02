@@ -497,6 +497,24 @@ canvas {
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
 }
+.stick-facts {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 4px 12px;
+	margin: 6px 0;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+.stick-facts dt {
+	color: var(--text-muted);
+}
+.stick-facts dd {
+	margin: 0;
+	text-align: right;
+}
+.stick-facts .stick-bad {
+	color: var(--accent-red, #ff5555);
+}
 .sweep-peaks {
 	margin: 4px 0;
 	padding-left: 20px;

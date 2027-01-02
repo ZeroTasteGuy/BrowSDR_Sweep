@@ -25,6 +25,7 @@ export const settingsMethods = {
 			sweep: savedSweepSettings(this.sweep),
 			autoGain: this.autoGain && { enabled: this.autoGain.enabled, target: this.autoGain.target, allowAmp: this.autoGain.allowAmp },
 			gainsByBand: this.gainsByBand,
+			stickRate: this.stickRate,
 		};
 		const json = JSON.stringify(obj);
 		localStorage.setItem(this.settingsKey || 'SDRSetting', json);
@@ -68,6 +69,7 @@ export const settingsMethods = {
 				if (setting.view) restoreFields(this.view, setting.view);
 				restoreSweepSettings.call(this, setting.sweep);
 				restoreAutoGainSettings.call(this, setting);
+				restoreStickRate.call(this, setting.stickRate);
 				if (primitiveMap<boolean>(setting.collapsedPanels, 'boolean')) Object.assign(this.collapsedPanels, setting.collapsedPanels);
 			}
 		} catch (_e) {
@@ -169,6 +171,10 @@ function restoreSweepSettings(this: AppInstance, saved: unknown) {
 	if (fields.waterfallSpeed !== 'slow') fields.waterfallSpeed = 'every';
 	const { defaultsVersion: _version, ...restored } = fields;
 	Object.assign(this.sweep, restored, normalizedSweepRange(restored, undefined));
+}
+
+function restoreStickRate(this: AppInstance, saved: unknown) {
+	if (typeof saved === 'number') this.stickRate = saved;
 }
 
 function restoreAutoGainSettings(this: AppInstance, setting: Record<string, unknown>) {

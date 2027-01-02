@@ -130,6 +130,8 @@ export interface ReceiverMethods {
 	closeSidebar(): void;
 	_initAudioCtx(): void;
 	_createSilentAudioEl(): HTMLAudioElement;
+	watchStick(): Promise<void>;
+	applyStickRate(rate: number): Promise<void>;
 	connect(): Promise<void>;
 	pairNewDevice(): Promise<void>;
 	connectToDevice(device: USBDevice): Promise<void>;

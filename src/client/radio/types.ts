@@ -39,6 +39,20 @@ export interface RxLevel {
 	clippedFraction: number;
 }
 
+/** The Wi-Fi stick's state, as its bridge reports it once a second and after every change. */
+export interface StickStatus {
+	/** Samples per second, and the choices. */
+	rate: number;
+	rates: number[];
+	/** Speed of the USB connection: 480 is USB 2, 5000 and more USB 3. Null when it can't be told. */
+	usbMbps: number | null;
+	hub: boolean | null;
+	/** Sample data that really arrived; null right after a change. */
+	receivedMbps: number | null;
+	/** Restarts after dropouts since the rate was set. */
+	restarts: number;
+}
+
 export interface SdrDevice {
 	readonly deviceType: string;
 	readonly sampleRates: number[];
@@ -69,6 +83,8 @@ export interface SdrDevice {
 	onNotice?: ((message: string, lost: boolean) => void) | null;
 	/** Called with false when a running reception delivers nothing any more, and with true when it does again. */
 	onReceiving?: ((receiving: boolean) => void) | null;
+	onStick?: ((status: StickStatus) => void) | null;
+	setStickRate?(rate: number): Promise<void>;
 }
 
 export interface RxStreamStats {

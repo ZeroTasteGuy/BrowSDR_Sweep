@@ -1,5 +1,5 @@
 import { servedLocally } from '@/platform/service-worker';
-import type { SdrDevice, SdrDeviceInfo, GainControl, RxLevel } from '@/radio/types';
+import type { SdrDevice, SdrDeviceInfo, GainControl, RxLevel, StickStatus } from '@/radio/types';
 import type { BridgeMessage, SharedView, ShareStatus } from './types';
 import { isViewer, SharedLines } from './viewer';
 
@@ -32,6 +32,11 @@ function receiverLevel(msg: BridgeMessage, now: number): RxLevel {
 	return { timestamp: now, started: now - ms, samples, rmsDbfs, peakDbfs, clippedFraction };
 }
 
+function stickStatus(msg: BridgeMessage): StickStatus {
+	const { rate = 0, rates = [], usbMbps = null, hub = null, receivedMbps = null, restarts = 0 } = msg;
+	return { rate, rates, usbMbps, hub, receivedMbps, restarts };
+}
+
 /**
  * MT7921AU/MT7961 Wi-Fi stick through the local BirriaSDR bridge. Windows needs libusbK for
  * this stick, which WebUSB can't use, so the bridge opens it natively and streams over a
@@ -54,6 +59,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 	share: ShareStatus | null = null;
 	/** Undefined until the bridge has told. */
 	view: SharedView | null | undefined;
+	onStick: ((status: StickStatus) => void) | null = null;
 
 	private ws: WebSocket | null = null;
 	private level: RxLevel | null = null;
@@ -94,6 +100,7 @@ export class BirriaBridgeDevice implements SdrDevice {
 				else if (msg.type === 'share') this.setShareStatus(msg);
 				else if (msg.type === 'view') this.setView(msg);
 				else if (msg.type === 'level') this.level = receiverLevel(msg, Date.now());
+				else if (msg.type === 'stick') this.onStick?.(stickStatus(msg));
 				else if (msg.type === 'rate' && Number.isFinite(msg.sweepsPerSecond)) this.onSweepRate?.(Number(msg.sweepsPerSecond));
 			} else if (this.onData) {
 				const data = this.viewer ? this.lines?.expand(event.data as ArrayBuffer) : new Int8Array(event.data);
@@ -174,9 +181,14 @@ export class BirriaBridgeDevice implements SdrDevice {
 		return Promise.resolve({ name: this.viewer ? 'Shared view' : 'Wi-Fi stick (MT7921AU)', protocol: this.url });
 	}
 
-	/** Fixed at 40 MS/s. */
+	/** The page's live receive always gets 40 MS/s, whatever the stick runs at; see setStickRate. */
 	setSampleRate(_rate: number): Promise<void> {
 		return Promise.resolve();
+	}
+
+	/** The stick's own rate. The bridge restarts it and goes on with what was running. */
+	setStickRate(rate: number): Promise<void> {
+		return this.send({ cmd: 'rate', rate });
 	}
 
 	setFrequency(freqHz: number): Promise<void> {

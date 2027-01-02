@@ -19,7 +19,7 @@
 			</template>
 			<template v-else-if="!showVfos">
 				<div class="big-freq" title="Centre frequency">{{ Number(radio.centerFreq).toFixed(3) }}<span class="big-freq-unit">MHz</span></div>
-				<div class="freq-span">{{ (radio.sampleRate / 1e6).toFixed(0) }} MSPS &middot; {{ minFreq.toFixed(1) }}&ndash;{{ maxFreq.toFixed(1) }} MHz</div>
+				<div class="freq-span">{{ (radio.sampleRate / 1e6).toFixed(0) }} {{ deviceCapabilities?.deviceType === 'birria' ? 'MHz wide' : 'MSPS' }} &middot; {{ minFreq.toFixed(1) }}&ndash;{{ maxFreq.toFixed(1) }} MHz</div>
 			</template>
 			<template v-else>
 				<UiFrequencyDisplay v-for="(vfo, i) in vfos" :key="'vfo-disp-' + i" v-model="vfo.displayFreq" :index="i" :color="vfoColor(i)" :active="activeVfoIndex === i" :receiving="vfo.squelchEnabled && vfoSquelchOpen[i]" :enabled="vfo.enabled" :out-of-band="!isFreqInBandwidth(vfo.freq)" :bookmark="vfoBookmarkLabel(i) || undefined" @select="activeVfoIndex = i" @apply="applyVfoFreq($event, i)" @focus="focusVfoFreq(i)"></UiFrequencyDisplay>
@@ -51,6 +51,7 @@
 							<UiButton @click="disconnect">Disconnect</UiButton>
 						</div>
 					</UiFormRow>
+					<StickConnection />
 					<UiPanel label="Sharing, second SDR, details" class="radio-advanced device-info" v-if="connected" v-model:collapsed="deviceInfoCollapsed">
 						<div v-if="share" class="sharing">
 							<div class="view-mode" role="group" aria-label="Who can see this page">

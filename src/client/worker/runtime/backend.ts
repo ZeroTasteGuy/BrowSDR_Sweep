@@ -40,7 +40,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 import { ensureWasmInitialized, init } from './wasm-init';
 import { normalizeSpectrumFps } from '@/display/spectrum-rate';
 import { MockHackRF } from './mock-hackrf';
-import type { SdrDevice, SdrDeviceInfo, DeviceCapabilities } from '@/radio/types';
+import type { SdrDevice, SdrDeviceInfo, DeviceCapabilities, StickStatus } from '@/radio/types';
 import { detectDevice } from '@/radio/sdr-device';
 // Import device drivers so they self-register
 import '@/devices/hackrf/device';
@@ -232,6 +232,14 @@ export class Backend {
 
 	async setSharing(on: boolean): Promise<void> {
 		if (this.device instanceof BirriaBridgeDevice) await this.device.setSharing(on);
+	}
+
+	setStickCallback(callback: (status: StickStatus) => void): void {
+		if (this.device) this.device.onStick = (status) => void callback(status);
+	}
+
+	async setStickRate(rate: number): Promise<void> {
+		await this.device?.setStickRate?.(rate);
 	}
 
 	getDspStats() {

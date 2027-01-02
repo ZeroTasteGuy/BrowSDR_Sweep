@@ -19,6 +19,8 @@ import { computedProperties } from '@/app/core/computed';
 import { uiHelperMethods, watchVfoSelection } from '@/app/core/ui-helpers';
 import { autoGainMethods } from '@/app/radio/auto-gain';
 import { sweepMethods } from '@/app/radio/sweep';
+import StickConnection, { stickMethods } from '@/app/radio/stick-connection';
+import HeaderStatus from '@/app/core/header-status';
 import { rdsMethods } from '@/app/decoders/rds';
 import AdsbPanel from '@/app/decoders/adsb/panel';
 import { adsbMethods } from '@/app/decoders/adsb';
@@ -42,6 +44,8 @@ export const ReceiverView = defineComponent({
 		RxLevel,
 		GainReset,
 		StartScreen,
+		StickConnection,
+		HeaderStatus,
 		ContrastControls,
 		AdsbPanel,
 		AisPanel,
@@ -64,6 +68,7 @@ export const ReceiverView = defineComponent({
 		...uiHelperMethods,
 		...autoGainMethods,
 		...sweepMethods,
+		...stickMethods,
 		gainHelp,
 		...rdsMethods,
 		...rtl433Methods,
