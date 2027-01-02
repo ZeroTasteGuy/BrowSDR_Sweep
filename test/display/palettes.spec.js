@@ -35,6 +35,12 @@ describe('plot look', () => {
 		expect(plotLook({ waterfallPalette: 'inferno', lightPlot: 'dark' })).toMatchObject({ curveLight: false, waterfallLight: false });
 	});
 
+	it.each(WATERFALL_PALETTES)('$id colours the curve like the dark waterfall below it', ({ id, colours }) => {
+		theme.value = 'light';
+		const look = plotLook({ waterfallPalette: id, lightPlot: 'curve' });
+		expect([look.curve, look.waterfall]).toEqual([colours, colours]);
+	});
+
 	it.each(WATERFALL_PALETTES)('$id shows noise as white, and its strongest signals never do', ({ id }) => {
 		theme.value = 'light';
 		for (const lightPlot of ['white', 'reversed']) {
