@@ -1,5 +1,6 @@
 import { computed, defineComponent, inject } from 'vue';
 import type { AppInstance } from '@/app/core/receiver.types';
+import { usbPill } from '@/app/radio/stick-connection';
 
 /** Small status pills on the right of the header: device, reception, sweep rate and gain. */
 export default defineComponent({
@@ -31,6 +32,7 @@ export default defineComponent({
 							: { id: 'state', text: 'stopped', tone: '', title: 'Press play to start reception' },
 				);
 			}
+			list.push(...usbPill(r));
 			if (r.sweep.active && r.running && !r.receptionStalled)
 				list.push({
 					id: 'sweep',

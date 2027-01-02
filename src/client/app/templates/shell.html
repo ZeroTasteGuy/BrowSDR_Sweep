@@ -19,7 +19,7 @@
 			</template>
 			<template v-else-if="!showVfos">
 				<div class="big-freq" title="Centre frequency">{{ Number(radio.centerFreq).toFixed(3) }}<span class="big-freq-unit">MHz</span></div>
-				<div class="freq-span">{{ (radio.sampleRate / 1e6).toFixed(0) }} MSPS &middot; {{ minFreq.toFixed(1) }}&ndash;{{ maxFreq.toFixed(1) }} MHz</div>
+				<div class="freq-span">{{ (radio.sampleRate / 1e6).toFixed(0) }} {{ deviceCapabilities?.deviceType === 'birria' ? 'MHz wide' : 'MSPS' }} &middot; {{ minFreq.toFixed(1) }}&ndash;{{ maxFreq.toFixed(1) }} MHz</div>
 			</template>
 			<template v-else>
 				<UiFrequencyDisplay v-for="(vfo, i) in vfos" :key="'vfo-disp-' + i" v-model="vfo.displayFreq" :index="i" :color="vfoColor(i)" :active="activeVfoIndex === i" :receiving="vfo.squelchEnabled && vfoSquelchOpen[i]" :enabled="vfo.enabled" :out-of-band="!isFreqInBandwidth(vfo.freq)" :bookmark="vfoBookmarkLabel(i) || undefined" @select="activeVfoIndex = i" @apply="applyVfoFreq($event, i)" @focus="focusVfoFreq(i)"></UiFrequencyDisplay>
@@ -57,6 +57,7 @@
 						</div>
 						<UiButton variant="secondary" style="width: 100%;" v-if="remoteMode === 'host'" @click="workspace.stopSharing()">Stop Sharing</UiButton>
 					</UiFormRow>
+					<StickConnection />
 					<UiPanel label="Sharing, second SDR, details" class="radio-advanced device-info" v-if="connected && remoteMode !== 'client'" v-model:collapsed="deviceInfoCollapsed">
 						<UiButton variant="secondary" class="btn-full" v-if="remoteMode === 'none'" @click="startRemoteHost" :disabled="!isOnline || sweepMode()" :title="!isOnline ? 'Not available offline' : sweepMode() ? 'Sharing is unavailable in Sweep mode' : 'Let someone else watch over the internet (WebRTC)'">Share Remote Access</UiButton>
 						<p v-if="remoteMode === 'none' && sweepMode()" class="sweep-note">Switch to Normal to share.</p>

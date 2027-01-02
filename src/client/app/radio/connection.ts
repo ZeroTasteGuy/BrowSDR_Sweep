@@ -164,6 +164,7 @@ export const connectionMethods = {
 					await this.$nextTick();
 					useSupportedSampleRate(this, caps.sampleRates);
 				}
+				if (kind === 'birria') await this.watchStick();
 				if (kind === 'birria' && !birriaCanTune(this.radio.centerFreq)) this.radio.centerFreq = 5800;
 
 				this.sidebarOpen = false;

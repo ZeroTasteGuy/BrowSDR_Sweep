@@ -41,6 +41,7 @@ import { adsbMethods } from './decoders/adsb';
 import { rtl433Methods } from './decoders/rtl433';
 import HeaderTools from './workspace/receiver-tools';
 import HeaderStatus from './core/header-status';
+import StickConnection, { stickMethods } from './radio/stick-connection';
 import { restoreTheme, theme } from './core/theme';
 import ThemeToggle from './core/theme-toggle';
 import ViewSliders from './display/view-sliders';
@@ -68,6 +69,7 @@ const Receiver = {
 		AcarsPanel,
 		HeaderTools,
 		HeaderStatus,
+		StickConnection,
 		ThemeToggle,
 		ViewSliders,
 		StartScreen,
@@ -97,6 +99,7 @@ const Receiver = {
 		...remoteMethods,
 		...autoGainMethods,
 		...sweepMethods,
+		...stickMethods,
 		gainHelp,
 		...rtl433Methods,
 		...adsbMethods,

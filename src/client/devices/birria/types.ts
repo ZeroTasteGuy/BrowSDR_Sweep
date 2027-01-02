@@ -8,4 +8,10 @@ export type BridgeMessage = {
 	clippedFraction?: number;
 	samples?: number;
 	ms?: number;
+	rate?: number;
+	rates?: number[];
+	usbMbps?: number | null;
+	hub?: boolean | null;
+	receivedMbps?: number | null;
+	restarts?: number;
 };
